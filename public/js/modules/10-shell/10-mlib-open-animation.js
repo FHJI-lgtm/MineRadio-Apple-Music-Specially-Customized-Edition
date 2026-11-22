@@ -1059,23 +1059,22 @@ var MLIB_OA_TAIL = 350;
     });
   }
   function abortAll() {
-    // 切源/切视图：收动画 + 全局清理残留面片/反光，并重排一次（不再只 teardown，避免丢失 transform）
+    // 切源/切视图：收动画 + 延迟清理残留（不在切源重渲染中途动墙，避免竞态/卡死）
     if (busy || overlay) { closeDetail(); }
-    try {
-      ['mlib-albums-grid', 'mlib-playlists-grid'].forEach(function (id) {
-        var g = document.getElementById(id);
-        if (!g) return;
-        try { sweepMlibSlabParts && sweepMlibSlabParts(); } catch (e) {}
-        try { if (isMlibVinylActive() && !g.hidden) resetMlibSlabGrid(g); } catch (e) {}
-      });
-      requestAnimationFrame(function () {
-        ['mlib-albums-grid', 'mlib-playlists-grid'].forEach(function (id) {
-          var g = document.getElementById(id);
-          if (!g) return;
-          try { if (isMlibVinylActive() && !g.hidden) resetMlibSlabGrid(g); } catch (e) {}
-        });
-      });
-    } catch (e) {}
+    setTimeout(function () {
+      try {
+        if (typeof sweepMlibSlabParts === 'function') sweepMlibSlabParts();
+      } catch (e) {}
+      try {
+        if (typeof isMlibVinylActive === 'function' && isMlibVinylActive()) {
+          ['mlib-albums-grid', 'mlib-playlists-grid'].forEach(function (id) {
+            var g = document.getElementById(id);
+            if (!g || g.hidden) return;
+            try { if (typeof resetMlibSlabGrid === 'function') resetMlibSlabGrid(g); } catch (e) {}
+          });
+        }
+      } catch (e) {}
+    }, 600);
   }
   // 源变化兜底（有些切换不经过导航点击）
   var lastSourceSeen = null;
