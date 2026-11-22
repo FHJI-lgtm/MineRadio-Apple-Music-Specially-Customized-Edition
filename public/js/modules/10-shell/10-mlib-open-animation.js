@@ -671,6 +671,7 @@ var MLIB_OA_TAIL = 350;
   window.__mlibOaClose = function () { startClosing('user'); };
   window.__mlibOaShowError = function (msg) { var l = overlay && overlay.querySelector('.mlib-oa-tracks'); if (l) { l.innerHTML = '<div class="am-album-status" data-tone="warn">' + msg + '</div>'; } };
   window.__mlibOaRefresh = function () {
+    try { if (window.__mlibOaCancelTimeout) window.__mlibOaCancelTimeout(); } catch (e) {}
     try {
       ['mlib-oa-detail', 'mlib-oa-close', 'mlib-oa-scrim'].forEach(function (cls) {
         var n = overlay && overlay.querySelectorAll('.' + cls);
@@ -886,6 +887,7 @@ var MLIB_OA_TAIL = 350;
     });
   }
   var openSeq = 0;
+  var _oaDataTimer = 0;
   function begin(grid, card, freezeP) {
     if (!grid || !card) return;
     // phase 守卫：opening/opened 期间不允许再次 begin（④ 只改这一处行为）
@@ -933,13 +935,14 @@ var MLIB_OA_TAIL = 350;
       grid.__mlibOaWatchdog = wd;
     })();
     // 硬兜底：无论数据/面板是否成功，最多 6s 后必须结束（清理并恢复书架）
-    // 数据超时：右侧置错误占位，保持展开，绝不 cleanup
-    setTimeout(function () {
+    // 数据超时：右侧置错误占位，保持展开，绝不 cleanup；数据到达即取消
+    _oaDataTimer = setTimeout(function () {
       if (openId !== window.__mlibOaActiveId) return;
       if (oaPhase !== 'opening' && oaPhase !== 'opened') return;
       oaLog('data-timeout');
       try { if (window.__mlibOaShowError) window.__mlibOaShowError('曲目加载超时'); } catch (e) {}
     }, 8000);
+    window.__mlibOaCancelTimeout = function () { if (_oaDataTimer) { clearTimeout(_oaDataTimer); _oaDataTimer = 0; } };
     
     (function () {
       var pr = panelRect();
