@@ -1059,8 +1059,23 @@ var MLIB_OA_TAIL = 350;
     });
   }
   function abortAll() {
-    // 只收动画/面板；不再拆墙 —— 拆掉 transform 而不重建会让旧卡片失去 3D 摆放（失败源时尤其明显）
+    // 切源/切视图：收动画 + 全局清理残留面片/反光，并重排一次（不再只 teardown，避免丢失 transform）
     if (busy || overlay) { closeDetail(); }
+    try {
+      ['mlib-albums-grid', 'mlib-playlists-grid'].forEach(function (id) {
+        var g = document.getElementById(id);
+        if (!g) return;
+        try { sweepMlibSlabParts && sweepMlibSlabParts(); } catch (e) {}
+        try { if (isMlibVinylActive() && !g.hidden) resetMlibSlabGrid(g); } catch (e) {}
+      });
+      requestAnimationFrame(function () {
+        ['mlib-albums-grid', 'mlib-playlists-grid'].forEach(function (id) {
+          var g = document.getElementById(id);
+          if (!g) return;
+          try { if (isMlibVinylActive() && !g.hidden) resetMlibSlabGrid(g); } catch (e) {}
+        });
+      });
+    } catch (e) {}
   }
   // 源变化兜底（有些切换不经过导航点击）
   var lastSourceSeen = null;
