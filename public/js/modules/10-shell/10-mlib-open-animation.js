@@ -483,6 +483,42 @@ var MLIB_OA_TAIL = 350;
     }
   }
 
+  function fillTracksEl(listEl, src) {
+    if (!listEl) return;
+    listEl.innerHTML = '';
+    (src.tracks || []).forEach(function (t, i) {
+      var row = document.createElement('div');
+      row.className = 'am-album-track';
+      row.setAttribute('data-am-track-index', String(i));
+      var no = document.createElement('div');
+      no.className = 'am-album-track-no';
+      no.textContent = String(src.isPlaylist ? (i + 1) : (Number(t.trackNumber) > 0 ? t.trackNumber : i + 1));
+      var nm = document.createElement('div');
+      nm.className = 'am-album-track-name';
+      nm.textContent = String(t.name || t.title || '未命名曲目');
+      var du = document.createElement('div');
+      du.className = 'am-album-track-dur';
+      du.textContent = fmtDur(t.duration);
+      row.appendChild(no); row.appendChild(nm); row.appendChild(du);
+      listEl.appendChild(row);
+    });
+    if (!(src.tracks || []).length) {
+      var empty = document.createElement('div');
+      empty.className = 'am-album-status';
+      empty.textContent = !src.ready ? '曲目加载中…' : (src.error ? ('曲目加载失败：' + src.error) : '没有可显示的曲目');
+      listEl.appendChild(empty);
+    }
+  }
+  function factsText(src) {
+    var facts = [];
+    if (src.total) facts.push(src.total + ' 首');
+    if ((src.tracks || []).length) {
+      var totalSec = 0;
+      src.tracks.forEach(function (t) { totalSec += Number(t.duration || 0); });
+      if (totalSec > 0) facts.push(fmtDur(totalSec).replace(':', ' 分 ') + ' 秒');
+    }
+    return facts.join('  ·  ');
+  }
   function buildDetailPanel() {
     if (!overlay || !panelSource) return;
     var src = panelSource;
@@ -518,17 +554,11 @@ var MLIB_OA_TAIL = 350;
       a.textContent = src.sub;
       side.appendChild(a);
     }
-    var facts = [];
-    if (src.total) facts.push(src.total + ' 首');
-    if (src.tracks.length) {
-      var totalSec = 0;
-      src.tracks.forEach(function (t) { totalSec += Number(t.duration || 0); });
-      if (totalSec > 0) facts.push(fmtDur(totalSec).replace(':', ' 分 ') + ' 秒');
-    }
-    if (facts.length) {
+    var factsLine = factsText(src);
+    if (factsLine) {
       var f = document.createElement('div');
       f.className = 'am-album-facts';
-      f.textContent = facts.join('  ·  ');
+      f.textContent = factsLine;
       side.appendChild(f);
     }
     // 播放 / 随机播放：Apple 走原有播放逻辑（window.playSongsInApp）
@@ -572,44 +602,7 @@ var MLIB_OA_TAIL = 350;
 
     var list = document.createElement('div');
     list.className = 'mlib-oa-tracks';
-    src.tracks.forEach(function (t, i) {
-      var row = document.createElement('div');
-      row.className = 'am-album-track';
-      row.setAttribute('data-am-track-index', String(i));
-      var no = document.createElement('div');
-      no.className = 'am-album-track-no';
-      // 歌单按歌单顺序编号（1..N）；专辑保留专辑内曲目号（trackNumber，可跳号）
-      no.textContent = String(src.isPlaylist ? (i + 1) : (Number(t.trackNumber) > 0 ? t.trackNumber : i + 1));
-      var nm = document.createElement('div');
-      nm.className = 'am-album-track-name';
-      nm.textContent = String(t.name || t.title || '未命名曲目');
-      var du = document.createElement('div');
-      du.className = 'am-album-track-dur';
-      du.textContent = fmtDur(t.duration);
-      row.appendChild(no); row.appendChild(nm); row.appendChild(du);
-      list.appendChild(row);
-    });
-    if (!src.tracks.length) {
-      var empty = document.createElement('div');
-      empty.className = 'am-album-status';
-      empty.textContent = !src.ready ? '曲目加载中…' : (src.error ? ('曲目加载失败：' + src.error) : '没有可显示的曲目');
-      list.appendChild(empty);
-    }
-    if (src.tracks.length && typeof window.playSongsInApp === 'function') {
-      list.addEventListener('click', function (event) {
-        var row = event.target && event.target.closest ? event.target.closest('[data-am-track-index]') : null;
-        if (!row) return;
-        var idx = Number(row.getAttribute('data-am-track-index'));
-        if (isFinite(idx) && idx >= 0 && idx < src.tracks.length) {
-          if (src.isPlaylist) {
-            if (src.provider === 'apple') playPlaylistStart(src, false);
-            else if (typeof window.playSongsInApp === 'function') window.playSongsInApp(src.tracks, idx, src.provider, src.title);
-          } else {
-            playAlbumTrack(src, idx);
-          }
-        }
-      });
-    }
+    fillTracksEl(list, src);
     side.appendChild(list);
     detail.appendChild(hero);
     detail.appendChild(side);
@@ -670,16 +663,29 @@ var MLIB_OA_TAIL = 350;
   }
   window.__mlibOaClose = function () { startClosing('user'); };
   window.__mlibOaShowError = function (msg) { var l = overlay && overlay.querySelector('.mlib-oa-tracks'); if (l) { l.innerHTML = '<div class="am-album-status" data-tone="warn">' + msg + '</div>'; } };
-  window.__mlibOaRefresh = function () {
+  window.__mlibOaApplyData = function (src) {
     try { if (window.__mlibOaCancelTimeout) window.__mlibOaCancelTimeout(); } catch (e) {}
-    try {
-      ['mlib-oa-detail', 'mlib-oa-close', 'mlib-oa-scrim'].forEach(function (cls) {
-        var n = overlay && overlay.querySelectorAll('.' + cls);
-        if (n) for (var i = 0; i < n.length; i += 1) n[i].parentNode.removeChild(n[i]);
-      });
-    } catch (e) {}
-    buildDetailPanel(true);
+    if (!overlay || !src) return;
+    if (src !== panelSource) return;
+    var side = overlay.querySelector('.mlib-oa-side');
+    if (!side) return;   // 面板还没建：等 buildDetailPanel 时用最新 src
+    var list = side.querySelector('.mlib-oa-tracks');
+    var old = side.querySelector('.am-album-status');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    if (list) fillTracksEl(list, src);
+    var factsEl = side.querySelector('.am-album-facts');
+    var factsLine = factsText(src);
+    if (factsEl) { factsEl.textContent = factsLine; factsEl.hidden = !factsLine; }
+    else if (factsLine) {
+      var f = document.createElement('div');
+      f.className = 'am-album-facts';
+      f.textContent = factsLine;
+      var title = side.querySelector('.am-album-title');
+      if (title && title.nextSibling) side.insertBefore(f, title.nextSibling.nextSibling || null);
+      else side.appendChild(f);
+    }
   };
+  window.__mlibOaRefresh = window.__mlibOaApplyData;
   function cleanup() {
     if (oaPhase !== 'closing' && oaPhase !== 'closed' && oaPhase !== 'timeout-cleanup') { console.error('[oa] cleanup() called outside closing', oaPhase); }
     if (gridRef && gridRef.__mlibOaWatchdog) { clearTimeout(gridRef.__mlibOaWatchdog); gridRef.__mlibOaWatchdog = 0; }
@@ -936,13 +942,16 @@ var MLIB_OA_TAIL = 350;
     })();
     // 硬兜底：无论数据/面板是否成功，最多 6s 后必须结束（清理并恢复书架）
     // 数据超时：右侧置错误占位，保持展开，绝不 cleanup；数据到达即取消
-    _oaDataTimer = setTimeout(function () {
+    var myDataTimer = setTimeout(function () {
       if (openId !== window.__mlibOaActiveId) return;
       if (oaPhase !== 'opening' && oaPhase !== 'opened') return;
       oaLog('data-timeout');
       try { if (window.__mlibOaShowError) window.__mlibOaShowError('曲目加载超时'); } catch (e) {}
     }, 8000);
-    window.__mlibOaCancelTimeout = function () { if (_oaDataTimer) { clearTimeout(_oaDataTimer); _oaDataTimer = 0; } };
+    window.__mlibOaCancelTimeout = function () {
+      if (window.__mlibOaActiveId !== openId) return;   // 过期回调不取消新请求的计时器
+      clearTimeout(myDataTimer);
+    };
     
     (function () {
       var pr = panelRect();
