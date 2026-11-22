@@ -511,6 +511,16 @@ function applyMlibViewStyle(value, opts) {
       bindMlibSlabInput(grid);
       if (!grid.hidden) resetMlibSlabGrid(grid);
     });
+    // 二次校准：切换到黑胶时舞台尺寸/布局可能首帧还没稳定（打包版更明显），
+    // 再补渲染两次，避免卡片按错误尺寸摆放导致「一片空白」。
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        mlibVinylGrids().forEach(function (grid) { if (!grid.hidden) resetMlibSlabGrid(grid); });
+      });
+    });
+    setTimeout(function () {
+      mlibVinylGrids().forEach(function (grid) { if (!grid.hidden) resetMlibSlabGrid(grid); });
+    }, 400);
   } else {
     mlibVinylGrids().forEach(function (grid) { teardownMlibSlabGrid(grid); });
   }
