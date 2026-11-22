@@ -429,11 +429,17 @@ var MLIB_OA_TAIL = 350;
     }
     if (typeof window.playSongsInApp === 'function') window.playSongsInApp(src.tracks, 0, src.provider, src.title);
   }
+  function playSongsInAppAt(src, index) {
+    if (typeof window.playSongsInApp !== 'function') { toast('播放器尚未就绪'); return; }
+    var song = (src.tracks || [])[index] || {};
+    var label = String(song.name || song.title || '');
+    window.playSongsInApp(src.tracks, index, src.provider, src.title);
+    toast('Mineradio 已开始播放：' + label);
+  }
   function playAlbumTrack(src, index) {
     // 非 Apple：交给 Mineradio 播放器，并指定起始曲目
     if (src.provider !== 'apple') {
-      if (typeof window.playSongsInApp === 'function') window.playSongsInApp(src.tracks, index, src.provider, src.title);
-      else toast('播放器尚未就绪');
+      playSongsInAppAt(src, index);
       return;
     }
     var trackName = String((src.tracks[index] && (src.tracks[index].name || src.tracks[index].title)) || '');
@@ -459,6 +465,7 @@ var MLIB_OA_TAIL = 350;
           }
         }
         window.playSongsInApp(arr0, 0, src.provider, src.title + (shuffled ? ' · 随机' : ''));
+        toast('Mineradio 已开始播放：' + src.title + (shuffled ? '（随机）' : ''));
       } else toast('播放器尚未就绪');
       return;
     }
@@ -627,6 +634,19 @@ var MLIB_OA_TAIL = 350;
     var list = document.createElement('div');
     list.className = 'mlib-oa-tracks';
     fillTracksEl(list, src);
+    // 曲目行点击：Apple 走 AMC，非 Apple 走 Mineradio 播放器
+    list.addEventListener('click', function (event) {
+      var row = event.target && event.target.closest ? event.target.closest('[data-am-track-index]') : null;
+      if (!row) return;
+      var idx = Number(row.getAttribute('data-am-track-index'));
+      if (!isFinite(idx) || idx < 0 || idx >= (src.tracks || []).length) return;
+      if (src.isPlaylist) {
+        if (src.provider === 'apple') playPlaylistStart(src, false);
+        else playSongsInAppAt(src, idx);
+      } else {
+        playAlbumTrack(src, idx);
+      }
+    });
     side.appendChild(list);
     detail.appendChild(hero);
     detail.appendChild(side);
