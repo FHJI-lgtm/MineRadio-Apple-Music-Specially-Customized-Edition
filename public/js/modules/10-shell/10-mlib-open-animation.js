@@ -486,6 +486,30 @@ var MLIB_OA_TAIL = 350;
   function fillTracksEl(listEl, src) {
     if (!listEl) return;
     listEl.innerHTML = '';
+    if (src.status === 'loading') {
+      [62, 78, 54].forEach(function (w) {
+        var sk = document.createElement('div');
+        sk.className = 'am-album-skeleton';
+        sk.style.width = w + '%';
+        listEl.appendChild(sk);
+      });
+      return;
+    }
+    if (src.status === 'error') {
+      var errBox = document.createElement('div');
+      errBox.className = 'am-album-status';
+      errBox.setAttribute('data-tone', 'warn');
+      errBox.textContent = '曲目加载失败：' + (src.error || '未知错误');
+      var retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'mlib-oa-btn mlib-oa-btn-ghost';
+      retry.style.marginTop = '10px';
+      retry.textContent = '重试';
+      retry.addEventListener('click', function () { if (window.__mlibOaRetry) window.__mlibOaRetry(); });
+      listEl.appendChild(errBox);
+      listEl.appendChild(retry);
+      return;
+    }
     (src.tracks || []).forEach(function (t, i) {
       var row = document.createElement('div');
       row.className = 'am-album-track';
@@ -505,7 +529,7 @@ var MLIB_OA_TAIL = 350;
     if (!(src.tracks || []).length) {
       var empty = document.createElement('div');
       empty.className = 'am-album-status';
-      empty.textContent = !src.ready ? '曲目加载中…' : (src.error ? ('曲目加载失败：' + src.error) : '没有可显示的曲目');
+      empty.textContent = '没有可显示的曲目';
       listEl.appendChild(empty);
     }
   }
@@ -632,12 +656,8 @@ var MLIB_OA_TAIL = 350;
   }
 
   function showDetail() {
-    if (!overlay) { return; }
-    if (panelSource && panelSource.ready) { buildDetailPanel(); return; }
-    buildDetailPanel();   // 乐观展开：先用骨架占位，数据到了再填充
-    return;
-    /* 旧逻辑（等待数据）已移除 */
-    if (panelSource && panelSource.ready) { buildDetailPanel(); return; }
+    if (!overlay || !panelSource) { return; }
+    renderPanel(panelSource);   // 动画结束即建面板（loading 时画骨架）
     // 数据还没到：等一小会儿（最多 ~4s），到齐或超时都构建
     var waited = 0;
     (function poll() {
@@ -815,87 +835,78 @@ var MLIB_OA_TAIL = 350;
     };
   }
 
-  function loadPanelData(src) {
+  var detailSeq = 0;
+  function renderPanel(src) {
+    if (!overlay || !src || src !== panelSource) return;
+    ['mlib-oa-detail', 'mlib-oa-close', 'mlib-oa-scrim'].forEach(function (cls) {
+      var n = overlay.querySelectorAll('.' + cls);
+      for (var i = 0; i < n.length; i += 1) n[i].parentNode.removeChild(n[i]);
+    });
+    buildDetailPanel();
+    _oaBuilt = true;
+  }
+  window.__mlibOaRenderPanel = renderPanel;
+  window.__mlibOaRetry = function () { if (panelSource) loadPanelData(panelSource); };
+
+  async function loadPanelData(src) {
+    var seq = ++detailSeq;
+    src.seq = seq;
+    src.status = 'loading';
+    src.error = '';
+    src.tracks = [];
+    src.total = 0;
+    renderPanel(src);
     var enc = encodeURIComponent;
-    var tracksUrl = src.isPlaylist
-      ? playlistTracksUrl(src.provider, src.id)
-      : albumTracksUrl(src.provider, src.id);
-    function fetchJson(url) {
-      return fetch(url, { credentials: 'same-origin' })
-        .then(function (r) { return r.json(); })
-        .catch(function () { return { error: 'NETWORK' }; });
+    var artist = String(src.sub || '').split('·')[0].trim();
+    async function fetchJson(url) {
+      try {
+        var r = await fetch(url, { credentials: 'same-origin' });
+        var j = await r.json();
+        return j || {};
+      } catch (e) { return { error: 'NETWORK' }; }
     }
-    function artistOf() {
-      return String(src.sub || '').split('·')[0].trim();
-    }
-    function cleanText(raw) {
-      return String(raw || '')
-        .replace(/<br\s*\/?>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/&nbsp;/gi, ' ')
-        .replace(/&amp;/gi, '&')
-        .replace(/&quot;/gi, '"')
-        .replace(/&#39;/gi, "'")
-        .replace(/\s+/g, ' ')
-        .trim();
-    }
-    function applyNotes(an) {
-      if (!an) return;
-      var notes = an.editorialNotes;
-      var text = '';
-      if (typeof notes === 'string') text = notes;
-      else if (notes && typeof notes === 'object') text = String(notes.standard || notes.short || '');
-      if (!text && typeof an.description === 'string') text = an.description;
-      if (!src.desc) src.desc = cleanText(text);
-    }
-    function loadNotes() {
-      if (src.provider !== 'apple' || src.isPlaylist) return Promise.resolve();
-      return fetchJson('/api/apple/library/album/notes?id=' + enc(src.id))
-        .then(function (n) { applyNotes(n && n.albumNotes); })
-        .catch(function () {});
-    }
-    function parseTracks(j) {
+    function parseList(j) {
       src.error = String((j && (j.error || j.reason)) || '');
-      src.tracks = ((j && (j.songs || j.tracks || j.verified)) || []).map(normalizeSong);
+      src.tracks = ((j && (j.songs || j.tracks)) || []).map(normalizeSong);
       src.total = Number(j && (j.total || src.tracks.length)) || src.tracks.length;
     }
-    function loadTracksEndpoint() {
-      return fetchJson(tracksUrl)
-        .then(function (j) {
-          if (j && j.error && !((j.tracks || j.songs || []).length)) {
-            return new Promise(function (res) { setTimeout(res, 600); }).then(function () { return fetchJson(tracksUrl); });
-          }
-          return j;
-        })
-        .then(parseTracks)
-        .catch(function () {});
+    async function loadTracksList() {
+      var url = src.isPlaylist ? playlistTracksUrl(src.provider, src.id) : albumTracksUrl(src.provider, src.id);
+      var j = await fetchJson(url);
+      if (seq !== detailSeq) return;
+      parseList(j);
     }
-    // Apple 专辑：优先走旧详情页同款「重建」接口（本地归组 + catalog 归属校验），
-    // 它能把资料库里没保存的曲目一并补全（例如 6 首里只存了 2 首）；失败才退回 /tracks。
-    var rebuild = (src.provider === 'apple' && !src.isPlaylist && src.id)
-      ? fetchJson('/api/apple/library/album/rebuilt?id=' + enc(src.id)
-          + '&name=' + enc(src.title || '') + '&artist=' + enc(artistOf()))
-      : Promise.resolve(null);
-    oaLog('req:start', { url: (src.isPlaylist ? 'playlist/tracks' : 'album/rebuilt'), id: src.id });
-    return rebuild.then(function (rb) {
-      oaLog('res:received', { rebuiltOk: !!(rb && rb.ok), verified: (rb && rb.verified || []).length, error: String((rb && (rb.error || rb.reason)) || '') });
-      var ok = rb && rb.ok && Array.isArray(rb.verified) && rb.verified.length;
-      if (ok) {
-        src.tracks = rb.verified.map(normalizeSong);
-        src.total = src.tracks.length;
-        src.rebuilt = true;
-        if (rb.albumNotes) applyNotes(rb.albumNotes);
-        return loadNotes();
+    try {
+      if (src.provider === 'apple' && !src.isPlaylist && src.id) {
+        var rb = await fetchJson('/api/apple/library/album/rebuilt?id=' + enc(src.id)
+          + '&name=' + enc(src.title || '') + '&artist=' + enc(artist));
+        if (seq !== detailSeq) return src;
+        if (rb && rb.ok && Array.isArray(rb.verified) && rb.verified.length) {
+          src.tracks = rb.verified.map(normalizeSong);
+          src.total = src.tracks.length;
+          src.rebuilt = true;
+          if (rb.albumNotes) applyNotes(rb.albumNotes);
+        } else {
+          await loadTracksList();
+          if (seq !== detailSeq) return src;
+        }
+        try {
+          var notesRes = await fetchJson('/api/apple/library/album/notes?id=' + enc(src.id));
+          if (seq === detailSeq) applyNotes(notesRes && notesRes.albumNotes);
+        } catch (e) {}
+      } else {
+        await loadTracksList();
+        if (seq !== detailSeq) return src;
       }
-      return loadTracksEndpoint().then(loadNotes);
-    }).catch(function () {
-      return loadTracksEndpoint().then(loadNotes);
-    }).then(function () {
-      src.ready = true;
-      oaLog('data:ready', { tracks: (src.tracks || []).length, error: src.error || '' });
-      try { if (window.__mlibOaApplyData) window.__mlibOaApplyData(src); } catch (e) {}
-      return src;
-    });
+    } catch (e) {
+      if (seq === detailSeq) src.error = src.error || 'NETWORK';
+    }
+    if (seq !== detailSeq) return src;
+    src.ready = true;
+    src.status = (src.tracks && src.tracks.length) ? 'ready' : (src.error ? 'error' : 'empty');
+    oaLog('data:ready', { tracks: src.tracks.length, status: src.status, error: src.error || '' });
+    renderPanel(src);
+    return src;
   }
   var openSeq = 0;
   var _oaDataTimer = 0;
@@ -951,7 +962,11 @@ var MLIB_OA_TAIL = 350;
       if (openId !== window.__mlibOaActiveId) return;
       if (oaPhase !== 'opening' && oaPhase !== 'opened') return;
       oaLog('data-timeout');
-      try { if (window.__mlibOaShowError) window.__mlibOaShowError('曲目加载超时'); } catch (e) {}
+      if (panelSource && panelSource.status === 'loading') {
+        panelSource.status = 'error';
+        panelSource.error = '加载超时';
+        renderPanel(panelSource);
+      }
     }, 8000);
     window.__mlibOaCancelTimeout = function () {
       if (window.__mlibOaActiveId !== openId) return;   // 过期回调不取消新请求的计时器
