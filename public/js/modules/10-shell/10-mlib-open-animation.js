@@ -874,6 +874,25 @@ var MLIB_OA_TAIL = 350;
     renderPanel(src);
     var enc = encodeURIComponent;
     var artist = String(src.sub || '').split('·')[0].trim();
+    // 简介解析（旧详情的 stripEditorialHtml 等价最小实现）
+    function applyNotes(an) {
+      if (!an) return;
+      var notes = an.editorialNotes;
+      var text = '';
+      if (typeof notes === 'string') text = notes;
+      else if (notes && typeof notes === 'object') text = String(notes.standard || notes.short || '');
+      if (!text && typeof an.description === 'string') text = an.description;
+      text = String(text || '')
+        .replace(/<br\s*\/?>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;/gi, "'")
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (text && !src.desc) src.desc = text;
+    }
     async function fetchJson(url) {
       try {
         var r = await fetch(url, { credentials: 'same-origin' });
