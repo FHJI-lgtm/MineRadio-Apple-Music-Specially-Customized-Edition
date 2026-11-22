@@ -664,6 +664,7 @@ var MLIB_OA_TAIL = 350;
   window.__mlibOaClose = function () { startClosing('user'); };
   window.__mlibOaShowError = function (msg) { var l = overlay && overlay.querySelector('.mlib-oa-tracks'); if (l) { l.innerHTML = '<div class="am-album-status" data-tone="warn">' + msg + '</div>'; } };
   window.__mlibOaApplyData = function (src) {
+    oaLog('apply:called', { tracks: (src && src.tracks || []).length, ready: !!(src && src.ready) });
     try { if (window.__mlibOaCancelTimeout) window.__mlibOaCancelTimeout(); } catch (e) {}
     if (!overlay || !src) return;
     if (src !== panelSource) return;
@@ -875,7 +876,9 @@ var MLIB_OA_TAIL = 350;
       ? fetchJson('/api/apple/library/album/rebuilt?id=' + enc(src.id)
           + '&name=' + enc(src.title || '') + '&artist=' + enc(artistOf()))
       : Promise.resolve(null);
+    oaLog('req:start', { url: (src.isPlaylist ? 'playlist/tracks' : 'album/rebuilt'), id: src.id });
     return rebuild.then(function (rb) {
+      oaLog('res:received', { rebuiltOk: !!(rb && rb.ok), verified: (rb && rb.verified || []).length, error: String((rb && (rb.error || rb.reason)) || '') });
       var ok = rb && rb.ok && Array.isArray(rb.verified) && rb.verified.length;
       if (ok) {
         src.tracks = rb.verified.map(normalizeSong);
@@ -889,6 +892,8 @@ var MLIB_OA_TAIL = 350;
       return loadTracksEndpoint().then(loadNotes);
     }).then(function () {
       src.ready = true;
+      oaLog('data:ready', { tracks: (src.tracks || []).length, error: src.error || '' });
+      try { if (window.__mlibOaApplyData) window.__mlibOaApplyData(src); } catch (e) {}
       return src;
     });
   }
