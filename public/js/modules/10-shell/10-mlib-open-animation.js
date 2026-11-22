@@ -585,6 +585,21 @@ var MLIB_OA_TAIL = 350;
       f.textContent = factsLine;
       side.appendChild(f);
     }
+    if (src.desc) {
+      var desc = document.createElement('p');
+      desc.className = 'mlib-oa-desc';
+      desc.textContent = src.desc;
+      side.appendChild(desc);
+      var toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'mlib-oa-desc-toggle';
+      toggle.textContent = '展开简介';
+      toggle.addEventListener('click', function () {
+        var open = desc.classList.toggle('is-open');
+        toggle.textContent = open ? '收起' : '展开简介';
+      });
+      side.appendChild(toggle);
+    }
     // 播放 / 随机播放：Apple 走原有播放逻辑（window.playSongsInApp）
     if (src.tracks.length && typeof window.playSongsInApp === 'function') {
       var actions = document.createElement('div');
@@ -607,21 +622,6 @@ var MLIB_OA_TAIL = 350;
         actions.appendChild(shuffleBtn);
       }
       side.appendChild(actions);
-    }
-    if (src.desc) {
-      var desc = document.createElement('p');
-      desc.className = 'mlib-oa-desc';
-      desc.textContent = src.desc;
-      side.appendChild(desc);
-      var toggle = document.createElement('button');
-      toggle.type = 'button';
-      toggle.className = 'mlib-oa-desc-toggle';
-      toggle.textContent = '展开简介';
-      toggle.addEventListener('click', function () {
-        var open = desc.classList.toggle('is-open');
-        toggle.textContent = open ? '收起' : '展开简介';
-      });
-      side.appendChild(toggle);
     }
 
     var list = document.createElement('div');
