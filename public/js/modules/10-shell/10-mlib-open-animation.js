@@ -530,7 +530,20 @@ var MLIB_OA_TAIL = 350;
       var du = document.createElement('div');
       du.className = 'am-album-track-dur';
       du.textContent = fmtDur(t.duration);
-      row.appendChild(no); row.appendChild(nm); row.appendChild(du);
+      row.appendChild(no);
+      var nmWrap = document.createElement('div');
+      nmWrap.className = 'am-album-track-main';
+      nmWrap.appendChild(nm);
+      var albumArtist = String(src.sub || '').split('·')[0].trim();
+      var trArtist = String(t.artist || '').trim();
+      if (trArtist && albumArtist && trArtist !== albumArtist) {
+        var ar = document.createElement('div');
+        ar.className = 'am-album-track-artist';
+        ar.textContent = trArtist;
+        nmWrap.appendChild(ar);
+      }
+      row.appendChild(nmWrap);
+      row.appendChild(du);
       listEl.appendChild(row);
     });
     if (!(src.tracks || []).length) {
@@ -550,56 +563,108 @@ var MLIB_OA_TAIL = 350;
     }
     return facts.join('  ·  ');
   }
+  function splitTitle(raw) {
+    var t = String(raw || '').trim();
+    var type = '';
+    var m = t.match(/\s*[-–—]\s*(Single|EP|Album|LP)\s*$/i);
+    if (m) { type = m[1]; t = t.slice(0, m.index).trim(); }
+    var sub = '';
+    var p = t.match(/^(.*?)\s*[（(]([^（()）]+)[)）]\s*$/);
+    if (p) { t = p[1].trim(); sub = p[2].trim(); }
+    // 再按「 - 」拆：后半段进副标题（与原括号副标题合并）
+    var dash = t.indexOf(' - ');
+    if (dash > 0) {
+      var rest = t.slice(dash + 3).trim();
+      t = t.slice(0, dash).trim();
+      sub = sub ? (rest + ' · ' + sub) : rest;
+    }
+    return { main: t || raw || '未命名', sub: sub, type: type };
+  }
   function buildDetailPanel() {
     if (!overlay || !panelSource) return;
     var src = panelSource;
-    var stage = overlay.querySelector('.mlib-oa-stage');
-    if (stage) stage.style.display = 'none';
+    var stageEl = overlay.querySelector('.mlib-oa-stage');
+    if (stageEl) stageEl.style.display = 'none';
     var chrome = overlay.querySelector('.mlib-oa-chrome');
     if (chrome) chrome.style.display = 'none';
-    var scrim = document.createElement('div');
-    scrim.className = 'mlib-oa-scrim';
-    overlay.appendChild(scrim);
-    var pr = panelRect();
-    var detail = document.createElement('div');
-    detail.className = 'mlib-oa-detail';
-    detail.style.left = pr.left + 'px';
-    detail.style.top = pr.top + 'px';
-    detail.style.width = pr.width + 'px';
-    detail.style.height = pr.height + 'px';
-    var hero = document.createElement('div');
-    hero.className = 'mlib-oa-hero';
-    hero.style.width = pr.heroW + 'px';
-    if (src.cover) { var im = document.createElement('img'); im.src = src.cover; im.alt = ''; hero.appendChild(im); }
-    applyMotionArtwork(hero, src);
+
+    var artist = String(src.sub || '').split('·')[0].trim();
+    var year = (String(src.sub || '').split('·')[1] || '').trim();
+    var parts = splitTitle(src.title);
+    var typeTag = parts.type || (src.isPlaylist ? 'Playlist' : (src.total === 1 ? 'Single' : ''));
+    var providerLabel = ({ apple: 'Apple Music', qq: 'QQ 音乐', kugou: '酷狗音乐', netease: '网易云音乐', qishui: '汽水音乐', spotify: 'Spotify' })[src.provider] || 'Apple Music';
+
+    var page = document.createElement('div');
+    page.className = 'mlib-flip';
+    page.style.setProperty('--mlib-flip-accent', '86, 130, 140');
+
+    var topbar = document.createElement('div');
+    topbar.className = 'mlib-flip-topbar';
+    var back = document.createElement('button');
+    back.type = 'button'; back.className = 'mlib-flip-icon'; back.setAttribute('aria-label', '返回');
+    back.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+    back.addEventListener('click', function () { startClosing('user'); });
+    topbar.appendChild(back);
+    if (src.id) {
+      var share = document.createElement('button');
+      share.type = 'button'; share.className = 'mlib-flip-icon'; share.setAttribute('aria-label', '分享');
+      share.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M5 14v5h14v-5"/></svg>';
+      share.addEventListener('click', function () {
+        var text = (src.title || '') + (artist ? ' · ' + artist : '') + (src.cover ? '\n' + src.cover : '');
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text);
+        toast('已复制专辑信息');
+      });
+      topbar.appendChild(share);
+    }
+    page.appendChild(topbar);
+
+    var cover = document.createElement('div');
+    cover.className = 'mlib-flip-cover';
+    if (src.cover) { var im = document.createElement('img'); im.src = src.cover; im.alt = ''; cover.appendChild(im); }
+    applyMotionArtwork(cover, src);
+    page.appendChild(cover);
 
     var side = document.createElement('div');
-    side.className = 'mlib-oa-side';
-    var h = document.createElement('h2');
-    h.className = 'am-album-title';
-    h.textContent = src.title || '未命名';
+    side.className = 'mlib-flip-side';
+
+    var kicker = document.createElement('div');
+    kicker.className = 'mlib-flip-kicker';
+    var bits = [providerLabel];
+    if (typeTag) bits.push(typeTag);
+    if (year) bits.push(year);
+    kicker.textContent = bits.join('  ·  ');
+    side.appendChild(kicker);
+
+    var h = document.createElement('h1');
+    h.className = 'mlib-flip-title';
+    h.textContent = parts.main;
     side.appendChild(h);
-    if (src.sub) {
-      var a = document.createElement('div');
-      a.className = 'am-album-artist';
-      a.textContent = src.sub;
-      side.appendChild(a);
+    if (parts.sub) {
+      var subEl = document.createElement('div');
+      subEl.className = 'mlib-flip-sub';
+      subEl.textContent = parts.sub;
+      side.appendChild(subEl);
     }
-    var factsLine = factsText(src);
-    if (factsLine) {
-      var f = document.createElement('div');
-      f.className = 'am-album-facts';
-      f.textContent = factsLine;
-      side.appendChild(f);
+    if (artist) {
+      var artistEl = document.createElement('div');
+      artistEl.className = 'mlib-flip-artist';
+      artistEl.textContent = artist;
+      side.appendChild(artistEl);
+    }
+    var metaLine = factsText(src);
+    if (metaLine) {
+      var meta = document.createElement('div');
+      meta.className = 'mlib-flip-meta';
+      meta.textContent = metaLine;
+      side.appendChild(meta);
     }
     if (src.desc) {
       var desc = document.createElement('p');
-      desc.className = 'mlib-oa-desc';
+      desc.className = 'mlib-flip-desc';
       desc.textContent = src.desc;
       side.appendChild(desc);
       var toggle = document.createElement('button');
-      toggle.type = 'button';
-      toggle.className = 'mlib-oa-desc-toggle';
+      toggle.type = 'button'; toggle.className = 'mlib-flip-more';
       toggle.textContent = '展开简介';
       toggle.addEventListener('click', function () {
         var open = desc.classList.toggle('is-open');
@@ -607,39 +672,63 @@ var MLIB_OA_TAIL = 350;
       });
       side.appendChild(toggle);
     }
-    // 播放 / 随机播放：Apple 走原有播放逻辑（window.playSongsInApp）
-    if (src.tracks.length && typeof window.playSongsInApp === 'function') {
-      var actions = document.createElement('div');
-      actions.className = 'mlib-oa-actions';
-      var playBtn = document.createElement('button');
-      playBtn.type = 'button';
-      playBtn.className = 'mlib-oa-btn mlib-oa-btn-primary';
-      playBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 5.5v13l10.5-6.5z"/></svg><span>' + (src.isPlaylist ? '播放歌单' : '播放专辑') + '</span>';
-      playBtn.addEventListener('click', function () {
-        if (src.isPlaylist) playPlaylistStart(src, false);
-        else playAlbumStart(src);
-      });
-      actions.appendChild(playBtn);
-      if (src.isPlaylist) {
-        var shuffleBtn = document.createElement('button');
-        shuffleBtn.type = 'button';
-        shuffleBtn.className = 'mlib-oa-btn mlib-oa-btn-ghost';
-        shuffleBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h4l8 10h4M4 17h4l8-10h4"/><path d="M17 4l3 3-3 3M17 14l3 3-3 3"/></svg><span>随机播放</span>';
-        shuffleBtn.addEventListener('click', function () { playPlaylistStart(src, true); });
-        actions.appendChild(shuffleBtn);
-      }
-      side.appendChild(actions);
-    }
 
+    var actions = document.createElement('div');
+    actions.className = 'mlib-flip-actions';
+    var canPlay = (src.tracks || []).length > 0;
+    var playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.className = 'mlib-flip-play';
+    playBtn.disabled = !canPlay;
+    playBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 5.5v13l10.5-6.5z"/></svg><span>播放</span>';
+    playBtn.addEventListener('click', function () {
+      if (!canPlay) return;
+      if (src.isPlaylist) playPlaylistStart(src, false);
+      else playAlbumStart(src);
+      markPlaying(0);
+    });
+    actions.appendChild(playBtn);
+    if (src.isPlaylist && canPlay) {
+      var shuf = document.createElement('button');
+      shuf.type = 'button';
+      shuf.className = 'mlib-flip-shuffle';
+      shuf.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h4l8 10h4M4 17h4l8-10h4"/><path d="M17 4l3 3-3 3M17 14l3 3-3 3"/></svg><span>随机播放</span>';
+      shuf.addEventListener('click', function () { playPlaylistStart(src, true); });
+      actions.appendChild(shuf);
+    }
+    side.appendChild(actions);
+
+    var listWrap = document.createElement('div');
+    listWrap.className = 'mlib-flip-listwrap';
     var list = document.createElement('div');
-    list.className = 'mlib-oa-tracks';
+    list.className = 'mlib-flip-tracks';
     fillTracksEl(list, src);
-    // 曲目行点击：Apple 走 AMC，非 Apple 走 Mineradio 播放器
+    listWrap.appendChild(list);
+    side.appendChild(listWrap);
+
+    var footer = document.createElement('div');
+    footer.className = 'mlib-flip-footer';
+    footer.textContent = src.rebuilt ? '曲目据资料库重建校验' : '';
+    side.appendChild(footer);
+    page.appendChild(side);
+
+    // 播放态高亮：数字 -> 播放键（hover）/ 跳动条（当前）
+    var playingIdx = -1;
+    function markPlaying(idx) {
+      playingIdx = idx;
+      var rows = list.querySelectorAll('.am-album-track');
+      for (var k = 0; k < rows.length; k += 1) {
+        rows[k].classList.toggle('is-playing', Number(rows[k].getAttribute('data-am-track-index')) === idx);
+        rows[k].setAttribute('data-playing', String(Number(rows[k].getAttribute('data-am-track-index')) === idx));
+      }
+    }
     list.addEventListener('click', function (event) {
       var row = event.target && event.target.closest ? event.target.closest('[data-am-track-index]') : null;
       if (!row) return;
       var idx = Number(row.getAttribute('data-am-track-index'));
       if (!isFinite(idx) || idx < 0 || idx >= (src.tracks || []).length) return;
+      markPlaying(idx);
+      markFocused(row);
       if (src.isPlaylist) {
         if (src.provider === 'apple') playPlaylistStart(src, false);
         else playSongsInAppAt(src, idx);
@@ -647,28 +736,56 @@ var MLIB_OA_TAIL = 350;
         playAlbumTrack(src, idx);
       }
     });
-    side.appendChild(list);
-    detail.appendChild(hero);
-    detail.appendChild(side);
+    list.addEventListener('dblclick', function (event) {
+      var row = event.target && event.target.closest ? event.target.closest('[data-am-track-index]') : null;
+      if (row && row.click) row.click();
+    });
 
-    var quickAccent = accentFromRgbString(spineColor);
-    if (quickAccent) detail.style.setProperty('--mlib-oa-accent', quickAccent);
-    // 先用书脊主色给一版主题（避免闪），随后由封面 32×32 直方图精修
+    var focusedRow = null;
+    function markFocused(row) {
+      if (focusedRow) focusedRow.classList.remove('is-focused');
+      focusedRow = row;
+      if (focusedRow) focusedRow.classList.add('is-focused');
+    }
+    function onKey(e) {
+      if (oaPhase !== 'opened') return;
+      if (e.key === 'Escape') { e.preventDefault(); startClosing('esc'); return; }
+      var rows = list.querySelectorAll('.am-album-track');
+      if (!rows.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        var cur = Array.prototype.indexOf.call(rows, focusedRow);
+        var next = e.key === 'ArrowDown' ? Math.min(rows.length - 1, cur + 1) : Math.max(0, cur - 1);
+        markFocused(rows[next]);
+        rows[next].scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      if (e.key === 'Enter' && focusedRow && focusedRow.click) { e.preventDefault(); focusedRow.click(); }
+    }
+    document.addEventListener('keydown', onKey, true);
+    page.__mlibOnKey = onKey;
+    window.__mlibFlipKeyHandler = function (off) { if (off) document.removeEventListener('keydown', onKey, true); };
+
+    page.addEventListener('click', function (e) {
+      // 只有点到页面空白（非封面/右栏内容）才返回，避免误触控件
+      if (e.target === page) startClosing('blank');
+    });
+
+    // 主题：页面用专辑深色，面板强调色沿用封面取色
     var mRgb = String(spineColor || '').match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
-    if (mRgb) applyPanelTheme(detail, themeVarsFromRgb(+mRgb[1], +mRgb[2], +mRgb[3]));
-    themeFromCover(src.cover).then(function (vars) { if (vars) applyPanelTheme(detail, vars); });
-    sampleAccent(src.cover).then(function (rgb) { detail.style.setProperty('--mlib-oa-accent', rgb); });
+    function paintTheme(vars) {
+      if (!vars) return;
+      page.style.setProperty('--mlib-theme-a', vars.a);
+      page.style.setProperty('--mlib-theme-light', vars.light);
+      page.style.setProperty('--mlib-theme-dark', vars.dark);
+      page.style.setProperty('--mlib-theme-glow', vars.glow);
+    }
+    if (mRgb) paintTheme(themeVarsFromRgb(+mRgb[1], +mRgb[2], +mRgb[3]));
+    themeFromCover(src.cover).then(paintTheme);
 
-    var close = document.createElement('button');
-    close.className = 'mlib-oa-close';
-    close.type = 'button';
-    close.setAttribute('aria-label', '关闭');
-    close.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-    close.addEventListener('click', function () { startClosing('user'); });
-
-    overlay.appendChild(detail);
-    overlay.appendChild(close);
-    overlay.classList.add('is-detail');
+    overlay.appendChild(page);
+    overlay.classList.add('is-detail', 'is-flip');
+    document.body.classList.add('mlib-flip-open');
     overlay.style.opacity = '1';
     oaPhase = 'opened';
     oaLog('panel-built', { tracks: src.tracks.length });
