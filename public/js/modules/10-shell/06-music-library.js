@@ -1906,11 +1906,13 @@
       bindHomeReturn();
       bindLibraryNav();
       restoreLibraryNav();
+      bindMlibArtistStyleSeg();
     });
   } else {
     syncMlibNavState();
     bindHomeReturn();
     bindLibraryNav();
     restoreLibraryNav();
+    bindMlibArtistStyleSeg();
   }
 })();
