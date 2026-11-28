@@ -902,6 +902,36 @@
       '</div></article>';
   }
 
+  // 艺人页下半部分取色：从艺人图提主色，写到卡片上（失败静默）
+  function sampleArtistAccent(url, detail) {
+    return new Promise(function (resolve) {
+      if (!url || !detail) { resolve(null); return; }
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function () {
+        try {
+          var c = document.createElement('canvas'); c.width = 8; c.height = 8;
+          var ctx = c.getContext('2d');
+          ctx.drawImage(img, 0, 0, 8, 8);
+          var d = ctx.getImageData(0, 0, 8, 8).data;
+          var r = 0, g = 0, b = 0, n = 0;
+          for (var i = 0; i < d.length; i += 4) {
+            var lum = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+            if (lum < 18 || lum > 240) continue;
+            r += d[i]; g += d[i + 1]; b += d[i + 2]; n += 1;
+          }
+          if (!n) { resolve(null); return; }
+          r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n);
+          detail.style.setProperty('--artist-accent', r + ' ' + g + ' ' + b);
+          detail.style.setProperty('--artist-deep', Math.round(r * 0.32) + ' ' + Math.round(g * 0.32) + ' ' + Math.round(b * 0.32));
+          resolve(true);
+        } catch (e) { resolve(null); }
+      };
+      img.onerror = function () { resolve(null); };
+      img.src = '/api/cover?url=' + encodeURIComponent(url);
+    });
+  }
+
   function renderArtistDetail(data) {
     var hero = document.getElementById('mlib-artist-hero-art');
     var nameEl = document.getElementById('mlib-artist-hero-name');
@@ -915,6 +945,11 @@
       hero.className = 'mlib-artist-hero-art' + (av.initial || !(data && data.image) ? ' is-loaded' : '');
       hero.innerHTML = av.html;
       if (data && data.image) {
+        var detailEl = document.getElementById('mlib-artist-detail');
+        var wantId = String(artistDetailState.artistId || '');
+        sampleArtistAccent(String(data.image), detailEl).then(function () {
+          if (String(artistDetailState.artistId || '') !== wantId) return;
+        });
         var hi = hero.querySelector('img');
         if (hi) {
           if (hi.complete && hi.naturalWidth) { hero.classList.add('has-image'); }
