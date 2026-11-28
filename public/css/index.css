@@ -20594,7 +20594,7 @@ body.mlib-artist-card-open { overflow: hidden }
   position: relative !important;
   width: min(1100px, 92vw); height: min(86vh, 900px);
   margin: 0; padding: 0; overflow-y: auto; overflow-x: hidden;
-  border-radius: 24px; background: #0b0d0f; color: #fff;
+  border-radius: 24px; color: #fff;
   box-shadow: 0 40px 120px rgba(0,0,0,.62), 0 0 0 1px rgba(255,255,255,.06);
   scrollbar-width: none
 }
