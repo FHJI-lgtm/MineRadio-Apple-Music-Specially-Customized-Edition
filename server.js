@@ -6385,20 +6385,22 @@ const server = http.createServer(async (req, res) => {
       let artistId = '';
       let artistUrl = '';
       const norm = (v) => String(v || '').toLowerCase().replace(/[^0-9a-z\u4e00-\u9fa5]+/g, '');
-      const sfSearch = 'us';
-      try {
-        const sp = await appleWebApi.getCatalog(sfSearch, '/search', { term: name, types: 'artists', limit: 8 });
-        const items = (((sp && sp.json && sp.json.results) || {}).artists || {}).data || [];
-        const want = norm(name);
-        let best = null;
-        items.forEach((it) => {
-          const at = it.attributes || {};
-          const n = norm(at.name);
-          const score = n === want ? 2 : (n.indexOf(want) >= 0 || want.indexOf(n) >= 0 ? 1 : 0);
-          if (score > 0 && (!best || score > best.score)) best = { score, id: it.id, at };
-        });
-        if (best) { artistId = best.id; artistUrl = String(best.at.url || ''); }
-      } catch (_) {}
+      const want = norm(name);
+      let best = null;
+      for (const sfSearch of ['cn', 'us']) {
+        try {
+          const sp = await appleWebApi.getCatalog(sfSearch, '/search', { term: name, types: 'artists', limit: 8 });
+          const items = (((sp && sp.json && sp.json.results) || {}).artists || {}).data || [];
+          items.forEach((it) => {
+            const at = it.attributes || {};
+            const n = norm(at.name);
+            const score = (n === want ? 2 : (n.indexOf(want) >= 0 || want.indexOf(n) >= 0 ? 1 : 0)) + (sfSearch === 'cn' ? 0.5 : 0);
+            if (score > 0 && (!best || score > best.score)) best = { score, id: it.id, at };
+          });
+        } catch (_) {}
+        if (best && best.score >= 2) break;
+      }
+      if (best) { artistId = best.id; artistUrl = String(best.at.url || ''); }
       let bioText = '';
       let bioSf = '';
       if (artistId) {
