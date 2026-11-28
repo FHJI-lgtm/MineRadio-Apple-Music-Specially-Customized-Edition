@@ -20449,3 +20449,5 @@ body.mlib-opening #am-playlist-detail-modal {
 @keyframes mlibFlipSk { to { opacity: 1 } }
 .mlib-flip .am-album-status { padding: 18px 4px; color: rgba(255,255,255,.6); font-size: 13px }
 /* 专辑页不再压暗/失焦舞台（按需求取消「退后」），翻面页本身不透明并置于歌词层之上 */
+/* 仅在音乐资料库内隐藏左侧歌单/队列栏（body 类由库可见性控制） */
+body.mlib-hide-queue #playlist-panel { display: none !important; pointer-events: none !important }

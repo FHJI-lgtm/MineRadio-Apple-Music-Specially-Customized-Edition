@@ -63,7 +63,8 @@ var FX_CONSOLE_LAYOUT = [
       ] },
       { key: 'library', title: '音乐资料库', hint: '资料库外观与视图风格', items: [
         fxConsoleItem('fx-mlibradius', '专辑卡片圆角', '资料库 专辑 封面 圆角 方形'),
-        fxConsoleItem('mlib-view-style-seg', '视图风格', '网格 黑胶墙 3D 唱片 资料库')
+        fxConsoleItem('mlib-view-style-seg', '视图风格', '网格 黑胶墙 3D 唱片 资料库'),
+        fxConsoleItem('mlib-queue-seg', '左侧歌单列表', '资料库 队列 歌单栏 隐藏 禁用')
       ] }
     ]
   },

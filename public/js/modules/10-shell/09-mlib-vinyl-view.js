@@ -554,9 +554,60 @@ function bindMlibViewStyleSeg() {
 function mlibSwLog() {}
 function mlibSwSnapshot() {}
 
+function applyMlibQueuePanel() {
+  var on = !!(typeof fx === 'object' && fx && fx.mlibHideQueuePanel);
+  var lib = document.getElementById('music-library');
+  var libOpen = !!(lib && lib.offsetParent !== null);
+  document.body.classList.toggle('mlib-hide-queue', on && libOpen);
+  var seg = document.getElementById('mlib-queue-seg');
+  if (seg) {
+    Array.prototype.forEach.call(seg.querySelectorAll('[data-mlib-queue]'), function (btn) {
+      var isHide = btn.getAttribute('data-mlib-queue') === 'hide';
+      var active = isHide ? on : !on;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+}
+window.setMlibHideQueuePanel = function (hide, opts) {
+  opts = opts || {};
+  if (typeof fx === 'object' && fx) fx.mlibHideQueuePanel = !!hide;
+  applyMlibQueuePanel();
+  if (opts.persist === true && typeof saveLyricLayout === 'function') {
+    try { saveLyricLayout({ user: true, reason: 'mlibHideQueuePanel' }); } catch (e) {}
+  }
+  return !!hide;
+};
+function bindMlibQueueSeg() {
+  var seg = document.getElementById('mlib-queue-seg');
+  if (!seg || seg.dataset.mlibQueueBound === '1') return;
+  seg.dataset.mlibQueueBound = '1';
+  seg.addEventListener('click', function (event) {
+    var btn = event.target && event.target.closest ? event.target.closest('[data-mlib-queue]') : null;
+    if (!btn) return;
+    var hide = btn.getAttribute('data-mlib-queue') === 'hide';
+    window.setMlibHideQueuePanel(hide, { persist: true });
+    if (typeof showToast === 'function') showToast(hide ? '资料库内已隐藏左侧歌单栏' : '已恢复左侧歌单栏');
+  });
+}
+function watchLibraryVisibility() {
+  var lib = document.getElementById('music-library');
+  if (!lib) { setTimeout(watchLibraryVisibility, 800); return; }
+  var was = lib.offsetParent !== null;
+  try {
+    new MutationObserver(function () {
+      var vis = lib.offsetParent !== null;
+      if (vis !== was) { was = vis; applyMlibQueuePanel(); }
+    }).observe(lib, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+  } catch (e) {}
+}
+
 function initMlibVinylView() {
   disableMlibNativeDrag();
   bindMlibViewStyleSeg();
+  bindMlibQueueSeg();
+  applyMlibQueuePanel();
+  watchLibraryVisibility();
   ensureMlibVinylPill();
   mlibVinylGrids().forEach(function (grid) {
     bindMlibSlabInput(grid);
