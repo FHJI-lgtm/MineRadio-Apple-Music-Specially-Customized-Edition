@@ -19944,7 +19944,8 @@ body.desktop-shell.desktop-wallpaper-mode.diy-mode #bottom-bar.stage-mode {
   position: absolute;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  filter: brightness(calc(var(--mlib-light, 1) * var(--shade, 1))) blur(var(--mlib-blur, 0px));
+  /* 去掉逐卡 blur：每张卡一次大半径模糊会各建一张千像素渲染面，GPU 占用主要来自这里 */
+  filter: brightness(calc(var(--mlib-light, 1) * var(--shade, 1)));
   overflow: hidden
 }
 

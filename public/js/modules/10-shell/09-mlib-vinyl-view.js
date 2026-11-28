@@ -139,19 +139,14 @@ function ensureMlibSlabFaces(card) {
   spineText.textContent = sub ? name + ' · ' + sub : name;
   spine.appendChild(spineText);
 
-  var far = document.createElement('div'); far.className = 'mlib-slab-far';
-  var top = document.createElement('div'); top.className = 'mlib-slab-top';
-  var bottom = document.createElement('div'); bottom.className = 'mlib-slab-bottom';
+  // 只保留可见度最高的两面：封底 + 书脊（远边/上下纸边几乎看不到，去掉省 3 个图层/卡）
 
-  [back, spine, far, top, bottom].forEach(function (el) {
+  [back, spine].forEach(function (el) {
     el.setAttribute('data-mlib-slab-part', '1');
     el.setAttribute('data-mlib-slab-ready', '1');
   });
   card.appendChild(back);
   card.appendChild(spine);
-  card.appendChild(far);
-  card.appendChild(top);
-  card.appendChild(bottom);
   drainMlibSlabRecords(card.closest ? card.closest('.mlib-albums-shelf, #mlib-albums-grid, #mlib-playlists-grid') : null);
 }
 
@@ -185,7 +180,7 @@ function mlibSlabShade(x, spacing) {
   var span = Math.max(1, spacing || 96);
   var d = Math.abs(x) / span;
   var light = 1 - Math.min(1, d / 14) * 0.42;
-  var blur = Math.min(1.8, Math.max(0, (d - 5) / 7) * 1.8);
+  var blur = 0;   // 不再做逐卡模糊（GPU 负载主要来源），远近平滑靠亮度/透明度
   return { light: light.toFixed(3), blur: blur.toFixed(2) + 'px' };
 }
 
@@ -199,7 +194,8 @@ function mlibSlabRender(grid) {
   state.internalUntil = performance.now() + 400;
   var stage = mlibSlabStageOf(grid);
   var M = mlibSlabMetrics(grid);
-  var half = Math.ceil(((stage ? stage.clientWidth : 1280) / 2 + M.w) / M.spacing) + 2;
+  // 可见窗口收紧：最多渲染 16 张/侧（原来可能 20+ 张），减少合成层数量
+  var half = Math.min(16, Math.ceil(((stage ? stage.clientWidth : 1280) / 2 + M.w) / M.spacing) + 1);
   for (var i = 0; i < state.cards.length; i += 1) {
     var rel = i - state.pos;
     var card = state.cards[i];
@@ -211,7 +207,10 @@ function mlibSlabRender(grid) {
     }
     if (card.style.display === 'none') card.style.display = '';
     ensureMlibSlabFaces(card);
-    var refl = ensureMlibSlabReflection(grid, state, i);
+    // 反光只做中心附近，且资料库很大时整体关闭（每张反光 = 额外两个背景图层）
+    var refl = (Math.abs(rel) <= 10 && state.cards.length <= 300)
+      ? ensureMlibSlabReflection(grid, state, i)
+      : null;
     var x = rel * M.spacing;
     var shade = mlibSlabShade(x, M.spacing);
     card.style.transform =
