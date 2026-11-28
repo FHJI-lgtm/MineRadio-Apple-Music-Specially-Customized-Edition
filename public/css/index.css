@@ -20378,6 +20378,11 @@ body.mlib-opening #am-playlist-detail-modal {
 .mlib-flip-cover { flex: 0 0 auto; width: min(60vh, 42vw); aspect-ratio: 1 / 1; border-radius: 3px;
   overflow: hidden; position: relative; box-shadow: 0 30px 90px rgba(0,0,0,.6) }
 .mlib-flip-cover img { display: block; width: 100%; height: 100%; object-fit: cover }
+/* 动态封面：不写尺寸时 video 会按自身像素渲染并被容器裁切 */
+.mlib-flip-cover video { position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; background: #0b0f12 }
+.mlib-flip-cover img { position: relative; z-index: 0 }
+.mlib-flip-cover video { z-index: 1 }
 .mlib-flip-side { flex: 1; min-width: 0; max-width: 720px; height: calc(100% - 56px);
   display: flex; flex-direction: column; gap: 8px }
 .mlib-flip-kicker { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.55) }
