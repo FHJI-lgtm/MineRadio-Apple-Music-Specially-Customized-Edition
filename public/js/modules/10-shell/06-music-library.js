@@ -1076,17 +1076,18 @@
     }).catch(function () { artistBioCache[key] = null; return null; });
   }
   // 艺人简介兜底链：源内已有 -> 不请求；否则 Apple 官方简介 -> 维基
-  function fillArtistBioFallback(artistId, name) {
+  function fillArtistBioFallback(artistId, name, forceApple) {
     var seq = artistDetailState.seq;
     var box = document.getElementById('mlib-artist-hero-bio');
     var txt = document.getElementById('mlib-artist-bio-text');
     var empty = !box || box.hidden || !txt || !String(txt.textContent || '').trim();
-    if (!empty) return;
+    // Apple 源：即使已有（维基/缓存）简介，也尝试用官方长简介覆盖
+    if (!empty && !forceApple) return;
     prefetchAppleArtistBio(name).then(function (bio) {
       if (seq !== artistDetailState.seq) return;
       if (bio && bio.text) {
-        renderArtistBio({ extract: bio.text, source: 'Apple Music', url: bio.url || '' });
-        return;
+        if (!forceApple || empty) renderArtistBio({ extract: bio.text, source: 'Apple Music', url: bio.url || '' });
+        // 继续尝试抓官方长简介（短文之后还有长文）
       }
       // 官方短文没有时，再抓公开艺人页的完整简介（服务端抓取 + 磁盘缓存）
       var urls = artistBioUrlCache[String(name || '').trim()] || '';
@@ -1149,8 +1150,8 @@
       renderArtistDetail(data);
       // 非 Apple 源：简介随详情端点一并返回（服务端一次 artist_detail 同时取头像与简介），
       // 直接渲染即可；只有 Apple 源才需要后台单独补维基简介。
-      // 艺人简介：源内已有就保留；为空时 Apple 官方简介优先，其次维基
-      fillArtistBioFallback(artistId, data.name || artistDetailState.name);
+      // Apple 源强制走官方简介（覆盖维基缓存）；其他源源内优先、空了再补
+      fillArtistBioFallback(artistId, data.name || artistDetailState.name, !!(epD && epD.usesWikiApi));
       // 渲染完成后**再次**置顶：打开详情时先把列表隐藏，滚动容器高度会瞬间塌缩，
       // scrollTop 被浏览器钳到 0；内容渲染回来后浏览器会恢复旧值，
       // 于是详情页在中途位置打开、看起来叠在导航上。这里补一次置顶。
