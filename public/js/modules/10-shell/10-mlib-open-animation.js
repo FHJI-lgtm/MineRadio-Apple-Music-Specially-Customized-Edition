@@ -952,6 +952,17 @@ var MLIB_OA_TAIL = 350;
   }
   // 归一化只用于展示；必须保留原始字段（id / provider / albumId / durationMs…），
   // 否则 playSongsInApp → toPlayableSong 会因缺 id 把整列过滤掉（非 Apple 源静默不播）。
+  function cleanDesc(raw) {
+    return String(raw || '')
+      .replace(/<br\s*\/?>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;/gi, "'")
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
   function normalizeSong(t, i) {
     var dur = Number(t && (t.duration || t.durationMs || t.dt || 0)) || 0;
     if (dur > 10000) dur = Math.round(dur / 1000);   // 毫秒 → 秒
@@ -1015,15 +1026,7 @@ var MLIB_OA_TAIL = 350;
       if (typeof notes === 'string') text = notes;
       else if (notes && typeof notes === 'object') text = String(notes.standard || notes.short || '');
       if (!text && typeof an.description === 'string') text = an.description;
-      text = String(text || '')
-        .replace(/<br\s*\/?>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/&nbsp;/gi, ' ')
-        .replace(/&amp;/gi, '&')
-        .replace(/&quot;/gi, '"')
-        .replace(/&#39;/gi, "'")
-        .replace(/\s+/g, ' ')
-        .trim();
+      text = cleanDesc(text);
       if (text && !src.desc) src.desc = text;
     }
     async function fetchJson(url) {
@@ -1037,6 +1040,14 @@ var MLIB_OA_TAIL = 350;
       src.error = String((j && (j.error || j.reason)) || '');
       src.tracks = ((j && (j.songs || j.tracks)) || []).map(normalizeSong);
       src.total = Number(j && (j.total || src.tracks.length)) || src.tracks.length;
+      // 非 Apple 源：专辑简介随曲目接口一起返回（album.description），旧详情页也是从这里取的
+      var alb = (j && j.album) || null;
+      if (alb) {
+        var d = cleanDesc(alb.description || alb.desc);
+        if (d && !src.desc) src.desc = d;
+        if (alb.releaseDate) src.releaseDate = String(alb.releaseDate);
+        if (!src.sub && alb.artist) src.sub = String(alb.artist);
+      }
     }
     async function loadTracksList() {
       var url = src.isPlaylist ? playlistTracksUrl(src.provider, src.id) : albumTracksUrl(src.provider, src.id);
