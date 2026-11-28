@@ -20589,6 +20589,7 @@ body.mlib-artist-card-open { overflow: hidden }
   --p: 0;
   --artist-accent: 110 140 150;
   --artist-deep: 34 44 48;
+  background: linear-gradient(180deg, rgb(var(--artist-deep)) 0%, #0b0d0f 58%);
   position: relative !important;
   width: min(1100px, 92vw); height: min(86vh, 900px);
   margin: 0; padding: 0; overflow-y: auto; overflow-x: hidden;
@@ -20642,8 +20643,9 @@ body.mlib-artist-card-open { overflow: hidden }
   position: relative; z-index: 2;
   padding: 0 clamp(24px, 4vw, 52px) 64px;
   background:
-    radial-gradient(120% 70% at 12% 0%, rgba(var(--artist-accent), .20), transparent 62%),
-    linear-gradient(180deg, rgba(11,13,15,0) 0%, #0b0d0f 120px)
+    radial-gradient(140% 85% at 15% 0%, rgba(var(--artist-accent), .30), transparent 66%),
+    linear-gradient(180deg, rgba(var(--artist-accent), .18) 0%, rgba(var(--artist-accent), .07) 42%, #0b0d0f 100%);
+  border-radius: 0 0 24px 24px
 }
 .mlib-artist-detail.is-card .mlib-artist-sections h4,
 .mlib-artist-detail.is-card .mlib-artist-sections .mlib-artist-section-title { color: rgb(var(--artist-accent)) }
