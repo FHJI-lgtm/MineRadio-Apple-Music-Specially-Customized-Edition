@@ -1194,6 +1194,7 @@
   };
 
   window.backToArtistList = function () {
+    var m = document.getElementById('mlib-artist-card-mask'); if (m) m.style.display = '';
     artistDetailState.seq += 1;   // 让在途请求失效，避免回来后覆盖列表
     renderArtistBio(null);        // 清掉上一位艺人的简介，避免残留（含展开态）
     unmountArtistCard();
@@ -1209,21 +1210,20 @@
     mask.style.display = 'none';
     var modal = document.getElementById('am-album-detail-modal');
     var done = false;
+    var tries = 0;
     function restore() {
       if (done) return;
       done = true;
-      if (obs) obs.disconnect();
       mask.style.display = '';
     }
-    var obs = null;
-    if (modal && typeof MutationObserver === 'function') {
-      obs = new MutationObserver(function () {
-        if (!modal.classList.contains('show')) restore();
-      });
-      try { obs.observe(modal, { attributes: true, attributeFilter: ['class', 'style'] }); } catch (e) { obs = null; }
-    }
-    // 兜底：20s 后仍未关闭也恢复，避免卡片永久消失
-    setTimeout(restore, 20000);
+    // 轮询判断专辑详情是否已关闭（closeGsapModal 的类名/时序不稳定）
+    var timer = setInterval(function () {
+      tries += 1;
+      var open = !!(modal && modal.classList.contains('show') && modal.offsetParent !== null);
+      if (!open || tries > 100) { clearInterval(timer); restore(); }
+    }, 300);
+    // 兜底：30s 后仍未关闭也恢复，避免卡片永久消失
+    setTimeout(function () { clearInterval(timer); restore(); }, 30000);
   }
   document.addEventListener('click', function (event) {
     var t = event.target;
