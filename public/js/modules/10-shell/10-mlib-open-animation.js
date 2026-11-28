@@ -988,12 +988,23 @@ var MLIB_OA_TAIL = 350;
       .replace(/[^0-9a-z\u4e00-\u9fa5]+/g, '');
   }
   // 国内源简介的营销词（命中即整段丢弃）
-  var DESC_SPAM_WORDS = ['购买', '数字专辑', '专辑购买', '抽奖', '领取', '客服', 'QQ群', 'qq群', '限时', '折扣', '优惠', '官网', '链接', '现货', '预售', '签售', '周边', '门票', '巡演', '扫码', '活动详情', '立即抢购', '专属编', '试听下载', '元/'];
-  function scoreDescription(text) {
+  var DESC_SPAM_BASE = ['购买', '数字专辑', '抽奖', '领取', '客服', '官网', '链接', '限时', '折扣', '优惠', '预售', '签售', '扫码', '立即抢购', '活动详情', '兑换', '试听下载', '元/', '会员'];
+  var DESC_SPAM_BY_SOURCE = {
+    qq: ['QQ群', 'qq群', '专属编', '数字音乐', '首发', '打榜', '应援', '福利', '抽选', '购买链接', '免费试听', '试听', '权益', '折扣', '优惠', '购买', '单曲购买', '专辑购买', '下载', '联系', '客服', '活动'],
+    netease: ['网易云音乐', '云村', '独家', '首发', '歌单', '评论区', '关注', '动态', '推荐位'],
+    kugou: ['酷狗', '首发', '独家', '会员专享', '试听'],
+    qishui: ['汽水', '抖音', '字节', '独家', '会员'],
+    spotify: ['Spotify', 'premium'],
+    apple: ['未经许可', '不得转载', '版权所有', 'copyright', '℗', '©']
+  };
+  function spamWordsFor(provider) {
+    return DESC_SPAM_BASE.concat(DESC_SPAM_BY_SOURCE[provider] || []);
+  }
+  function scoreDescription(text, provider) {
     var t = String(text || '').trim();
     if (!t) return { score: 0, spam: 0, urls: 0 };
     var spam = 0;
-    DESC_SPAM_WORDS.forEach(function (w) { if (t.indexOf(w) >= 0) spam += 1; });
+    spamWordsFor(provider || 'apple').forEach(function (w) { if (t.indexOf(w) >= 0) spam += 1; });
     var urls = (t.match(/https?:\/\//g) || []).length;
     var digits = (t.match(/\d/g) || []).length;
     var len = t.length;
@@ -1006,12 +1017,16 @@ var MLIB_OA_TAIL = 350;
     return { score: Math.max(0, Math.min(1, score)), spam: spam, urls: urls };
   }
   // 分段清洗：按句切，丢弃营销句，保留前若干句
-  function sanitizeDescription(text) {
-    var raw = String(text || '');
-    var parts = raw.split(/[。！？\n]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+  function sanitizeDescription(text, provider) {
+    var raw = String(text || '')
+      .replace(/【[^】]*】/g, ' ')
+      .replace(/[【】]/g, ' ');
+    var words = spamWordsFor(provider || 'apple');
+    var parts = raw.split(/[。！？\n]+/).map(function (s) { return s.trim(); })
+      .filter(function (s) { return s && /[\u4e00-\u9fa5A-Za-z0-9]/.test(s) && s.length > 5; });
     var kept = [];
     parts.forEach(function (p) {
-      var hit = DESC_SPAM_WORDS.some(function (w) { return p.indexOf(w) >= 0; });
+      var hit = words.some(function (w) { return p.indexOf(w) >= 0; });
       if (/https?:\/\//.test(p)) hit = true;
       if (!hit) kept.push(p);
     });
@@ -1110,6 +1125,8 @@ var MLIB_OA_TAIL = 350;
     _oaBuilt = true;
   }
   window.__mlibOaRenderPanel = renderPanel;
+  window.__mlibDescClean = sanitizeDescription;
+  window.__mlibDescScore = scoreDescription;
   window.__mlibOaRetry = function () { if (panelSource) loadPanelData(panelSource); };
 
   async function loadPanelData(src) {
@@ -1187,7 +1204,7 @@ var MLIB_OA_TAIL = 350;
     if (seq !== detailSeq) return src;
     // 简介择优（第 1–3 步）：非 Apple 先用 Apple 编辑简介；没有就清洗 + 评分
     if (src.provider !== 'apple' && !src.isPlaylist) {
-      var q0 = scoreDescription(src.desc);
+      var q0 = scoreDescription(src.desc, src.provider);
       if (!src.desc || q0.score < 0.72) {
         var better = await appleNotesByMeta(src.title, artist);
         if (seq !== detailSeq) return src;
@@ -1196,16 +1213,16 @@ var MLIB_OA_TAIL = 350;
           src.descSource = 'Apple Music（编辑简介）';
           src.descScore = 0.95;
         } else if (src.desc) {
-          var san = sanitizeDescription(src.desc);
+          var san = sanitizeDescription(src.desc, src.provider);
           if (san.text) src.desc = san.text;
           src.descSource = ({ qq: 'QQ 音乐', kugou: '酷狗音乐', netease: '网易云音乐', qishui: '汽水音乐', spotify: 'Spotify' })[src.provider] || '原来源';
-          src.descScore = scoreDescription(src.desc).score;
+          src.descScore = scoreDescription(src.desc, src.provider).score;
         }
       }
       // 未走 Apple 择优也补上来源标注（高分段直接采用原来源文案）
       if (src.desc && !src.descSource) {
         src.descSource = ({ qq: 'QQ 音乐', kugou: '酷狗音乐', netease: '网易云音乐', qishui: '汽水音乐', spotify: 'Spotify' })[src.provider] || '原来源';
-        src.descScore = scoreDescription(src.desc).score;
+        src.descScore = scoreDescription(src.desc, src.provider).score;
       }
     } else if (src.provider === 'apple' && src.desc) {
       src.descSource = 'Apple Music（编辑简介）';
