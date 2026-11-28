@@ -1,6 +1,5 @@
-# MineRadio · Apple Music Edition 2.3.0（发布草稿）
+# MineRadio · Apple Music Edition 2.3.0
 
-> 状态：草稿，待确认后发布。
 > 版本：2.3.0 ｜ 平台：Windows x64 ｜ 安装包：`MineRadio-Apple-Music-Specially-Customized-Edition-2.3.0-Setup.exe`
 > 构建：2026-11-28 ｜ 提交：`85a6603` ｜ 分支：`experiment/apple-music-windows-control`
 
@@ -53,7 +52,7 @@
 
 ---
 
-## 已知问题（发布前请确认）
+## 已知问题
 
 - Apple 官方艺人「长简介」依赖公开页 JSON-LD，Apple 改版会失效；失效时自动回退维基。
 - TheAudioDB 只有英文简介，中文长文仍以维基/源内文案为主。
