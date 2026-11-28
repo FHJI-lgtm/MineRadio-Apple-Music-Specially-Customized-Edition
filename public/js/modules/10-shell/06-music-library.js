@@ -923,7 +923,12 @@
           if (!n) { resolve(null); return; }
           r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n);
           detail.style.setProperty('--artist-accent', r + ' ' + g + ' ' + b);
-          detail.style.setProperty('--artist-deep', Math.round(r * 0.32) + ' ' + Math.round(g * 0.32) + ' ' + Math.round(b * 0.32));
+          // 中间色：整块下半背景用它；把亮度压到深色区间，保证白字可读
+          var mx = Math.max(r, g, b) || 1;
+          var scale = Math.min(0.55, 118 / mx);
+          var mr = Math.round(r * scale), mg = Math.round(g * scale), mb = Math.round(b * scale);
+          detail.style.setProperty('--artist-mid', mr + ' ' + mg + ' ' + mb);
+          detail.style.setProperty('--artist-deep', Math.round(mr * 0.55) + ' ' + Math.round(mg * 0.55) + ' ' + Math.round(mb * 0.55));
           resolve(true);
         } catch (e) { resolve(null); }
       };

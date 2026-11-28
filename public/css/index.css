@@ -20588,8 +20588,9 @@ body.mlib-artist-card-open { overflow: hidden }
 .mlib-artist-detail.is-card {
   --p: 0;
   --artist-accent: 110 140 150;
-  --artist-deep: 34 44 48;
-  background: linear-gradient(180deg, rgb(var(--artist-deep)) 0%, #0b0d0f 58%);
+  --artist-mid: 60 74 80;
+  --artist-deep: 33 40 44;
+  background: linear-gradient(180deg, rgb(var(--artist-mid)) 0%, rgb(var(--artist-deep)) 100%);
   position: relative !important;
   width: min(1100px, 92vw); height: min(86vh, 900px);
   margin: 0; padding: 0; overflow-y: auto; overflow-x: hidden;
@@ -20624,7 +20625,7 @@ body.mlib-artist-card-open { overflow: hidden }
 }
 .mlib-artist-detail.is-card .mlib-artist-hero::after {
   content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: linear-gradient(180deg, rgba(11,13,15,.05) 0%, rgba(11,13,15,.45) 55%, #0b0d0f 100%)
+  background: linear-gradient(180deg, rgba(11,13,15,.05) 0%, rgba(11,13,15,.42) 55%, rgb(var(--artist-mid)) 100%)
 }
 .mlib-artist-detail.is-card .mlib-artist-hero-meta {
   position: relative; z-index: 2; color: #fff;
@@ -20643,8 +20644,8 @@ body.mlib-artist-card-open { overflow: hidden }
   position: relative; z-index: 2;
   padding: 0 clamp(24px, 4vw, 52px) 64px;
   background:
-    radial-gradient(140% 85% at 15% 0%, rgba(var(--artist-accent), .30), transparent 66%),
-    linear-gradient(180deg, rgba(var(--artist-accent), .18) 0%, rgba(var(--artist-accent), .07) 42%, #0b0d0f 100%);
+    radial-gradient(140% 85% at 15% 0%, rgba(var(--artist-accent), .28), transparent 66%),
+    linear-gradient(180deg, rgb(var(--artist-mid)) 0%, rgb(var(--artist-deep)) 100%);
   border-radius: 0 0 24px 24px
 }
 .mlib-artist-detail.is-card .mlib-artist-sections h4,
