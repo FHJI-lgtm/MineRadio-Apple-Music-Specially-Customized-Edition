@@ -521,6 +521,8 @@ var MLIB_OA_TAIL = 350;
       var row = document.createElement('div');
       row.className = 'am-album-track';
       row.setAttribute('data-am-track-index', String(i));
+      row.setAttribute('role', 'button');
+      row.setAttribute('tabindex', '0');
       var no = document.createElement('div');
       no.className = 'am-album-track-no';
       no.textContent = String(src.isPlaylist ? (i + 1) : (Number(t.trackNumber) > 0 ? t.trackNumber : i + 1));
@@ -729,6 +731,13 @@ var MLIB_OA_TAIL = 350;
       } else {
         playAlbumTrack(src, idx);
       }
+    });
+    list.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      var row = event.target && event.target.closest ? event.target.closest('[data-am-track-index]') : null;
+      if (!row) return;
+      event.preventDefault();
+      row.click();
     });
     list.addEventListener('dblclick', function (event) {
       var row = event.target && event.target.closest ? event.target.closest('[data-am-track-index]') : null;
