@@ -1093,6 +1093,58 @@
     if (detail) detail.hidden = !showDetail;
   }
 
+  // 艺人页作为「独立卡片」：移入遮罩层、加上 is-card；返回时移回原位
+  var artistCardHome = null;
+  function ensureArtistCardMask() {
+    var mask = document.getElementById('mlib-artist-card-mask');
+    if (!mask) {
+      mask = document.createElement('div');
+      mask.id = 'mlib-artist-card-mask';
+      mask.className = 'mlib-artist-card-mask';
+      mask.addEventListener('click', function (e) { if (e.target === mask) backToArtistList(); });
+      document.body.appendChild(mask);
+    }
+    return mask;
+  }
+  function mountArtistCard() {
+    var detail = document.getElementById('mlib-artist-detail');
+    if (!detail) return;
+    if (!artistCardHome) artistCardHome = { parent: detail.parentNode, next: detail.nextSibling };
+    var mask = ensureArtistCardMask();
+    if (detail.parentNode !== mask) mask.appendChild(detail);
+    detail.classList.add('is-card');
+    document.body.classList.add('mlib-artist-card-open');
+    detail.scrollTop = 0;
+    bindArtistCardScroll(detail);
+  }
+  function unmountArtistCard() {
+    var detail = document.getElementById('mlib-artist-detail');
+    if (!detail) return;
+    detail.classList.remove('is-card');
+    document.body.classList.remove('mlib-artist-card-open');
+    if (artistCardHome && artistCardHome.parent) {
+      artistCardHome.parent.insertBefore(detail, artistCardHome.next || null);
+    }
+    var mask = document.getElementById('mlib-artist-card-mask');
+    if (mask && mask.parentNode) mask.parentNode.removeChild(mask);
+  }
+  function bindArtistCardScroll(detail) {
+    if (detail.dataset.mlibHeroBound === '1') return;
+    detail.dataset.mlibHeroBound = '1';
+    var raf = 0;
+    function update() {
+      var hero = detail.querySelector('.mlib-artist-hero');
+      var h = hero ? Math.max(120, hero.offsetHeight) : 300;
+      var p = Math.min(1, Math.max(0, detail.scrollTop / h));
+      detail.style.setProperty('--p', String(Math.round(p * 1000) / 1000));
+    }
+    detail.addEventListener('scroll', function () {
+      if (raf) return;
+      raf = requestAnimationFrame(function () { raf = 0; update(); });
+    }, { passive: true });
+    update();
+  }
+
   window.openArtistDetail = function (artistId, name) {
     var id = String(artistId || '').trim();
     if (!id) return;
@@ -1102,13 +1154,14 @@
     artistDetailState.artistId = id;
     artistDetailState.name = String(name || '');
     setArtistPane(true);
-    scrollLibraryToTop();
+    mountArtistCard();
     loadArtistDetail(id);
   };
 
   window.backToArtistList = function () {
     artistDetailState.seq += 1;   // 让在途请求失效，避免回来后覆盖列表
     renderArtistBio(null);        // 清掉上一位艺人的简介，避免残留（含展开态）
+    unmountArtistCard();
     setArtistPane(false);
     var sc = document.getElementById('music-library-scroll');
     if (sc) sc.scrollTop = artistDetailState.listScrollTop || 0;

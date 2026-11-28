@@ -20576,3 +20576,67 @@ body.mlib-hide-queue #playlist-panel { display: none !important; pointer-events:
 .mlib-hero-tracks .am-album-skeleton { height: 14px; border-radius: 7px; margin: 12px 0; background: rgba(255,255,255,.08); opacity: 0; animation: mlibFlipSk .22s .15s forwards }
 .mlib-hero-tracks .am-album-status { padding: 16px 4px; color: rgba(255,255,255,.6); font-size: 13px }
 .mlib-hero-footer { margin-top: 26px; font-size: 11px; color: rgba(255,255,255,.32) }
+/* ============================================================
+   艺人页：独立卡片 + 滚动联动英雄图（沿用专辑详情的双层英雄思路） */
+body.mlib-artist-card-open { overflow: hidden }
+.mlib-artist-card-mask {
+  position: fixed; inset: 0; z-index: 9600;
+  background: rgba(4, 6, 8, .58);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  display: flex; align-items: center; justify-content: center; padding: 4vh 4vw
+}
+.mlib-artist-detail.is-card {
+  --p: 0;
+  position: relative !important;
+  width: min(1100px, 92vw); height: min(86vh, 900px);
+  margin: 0; padding: 0; overflow-y: auto; overflow-x: hidden;
+  border-radius: 24px; background: #0b0d0f; color: #fff;
+  box-shadow: 0 40px 120px rgba(0,0,0,.62), 0 0 0 1px rgba(255,255,255,.06);
+  scrollbar-width: none
+}
+.mlib-artist-detail.is-card::-webkit-scrollbar { display: none }
+.mlib-artist-detail.is-card .mlib-artist-back {
+  position: sticky; top: 0; z-index: 5; margin: 14px 0 0 16px;
+  border-radius: 999px; padding: 8px 14px;
+  background: rgba(16,22,26,.5); border: 1px solid rgba(255,255,255,.16);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px)
+}
+.mlib-artist-detail.is-card .mlib-artist-hero {
+  position: relative; margin-top: -52px; min-height: 62%;
+  display: flex; align-items: flex-end; gap: clamp(20px, 3vw, 40px);
+  padding: clamp(28px, 5vh, 56px) clamp(24px, 4vw, 52px) clamp(18px, 3vh, 32px);
+  overflow: hidden
+}
+.mlib-artist-detail.is-card .mlib-artist-hero-art {
+  position: absolute; inset: 0; z-index: 0;
+  background-size: cover; background-position: center 30%; border-radius: 0;
+  opacity: calc(1 - min(1, var(--p) / 0.35))
+}
+.mlib-artist-detail.is-card .mlib-artist-hero-art::before {
+  content: ''; position: absolute; inset: -6%;
+  background: inherit; background-size: cover; background-position: center 30%;
+  filter: blur(38px) saturate(1.05); transform: scale(1.08);
+  opacity: calc(min(1, var(--p) / 0.35) * (1 - min(1, max(0, (var(--p) - 0.35) / 0.4))))
+}
+.mlib-artist-detail.is-card .mlib-artist-hero::after {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(11,13,15,.05) 0%, rgba(11,13,15,.45) 55%, #0b0d0f 100%)
+}
+.mlib-artist-detail.is-card .mlib-artist-hero-meta {
+  position: relative; z-index: 2; color: #fff;
+  text-shadow: 0 2px 18px rgba(0,0,0,.5)
+}
+.mlib-artist-detail.is-card .mlib-artist-hero-name {
+  margin: 0; font-size: clamp(34px, 4.4vw, 64px); line-height: 1.06; font-weight: 800; letter-spacing: -.02em
+}
+.mlib-artist-detail.is-card .mlib-artist-hero-genres,
+.mlib-artist-detail.is-card .mlib-artist-hero-facts { color: rgba(255,255,255,.72) }
+.mlib-artist-detail.is-card .mlib-artist-hero-bio {
+  max-width: 720px; color: rgba(255,255,255,.7);
+  background: linear-gradient(180deg, rgba(11,13,15,0) 0%, #0b0d0f 70%)
+}
+.mlib-artist-detail.is-card .mlib-artist-sections {
+  position: relative; z-index: 2;
+  padding: 0 clamp(24px, 4vw, 52px) 64px;
+  background: linear-gradient(180deg, rgba(11,13,15,0) 0%, #0b0d0f 120px)
+}
