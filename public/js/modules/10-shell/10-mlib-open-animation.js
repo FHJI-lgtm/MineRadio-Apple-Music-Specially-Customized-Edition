@@ -779,6 +779,7 @@ var MLIB_OA_TAIL = 350;
     if (mRgb) paintTheme(themeVarsFromRgb(+mRgb[1], +mRgb[2], +mRgb[3]));
     themeFromCover(src.cover).then(paintTheme);
 
+    if (window.__mlibFlipKeyHandler) { try { window.__mlibFlipKeyHandler(true); } catch (e) {} }
     overlay.appendChild(page);
     overlay.classList.add('is-detail', 'is-flip');
     document.body.classList.add('mlib-flip-open');
@@ -972,7 +973,7 @@ var MLIB_OA_TAIL = 350;
   var detailSeq = 0;
   function renderPanel(src) {
     if (!overlay || !src || src !== panelSource) return;
-    ['mlib-oa-detail', 'mlib-oa-close', 'mlib-oa-scrim'].forEach(function (cls) {
+    ['mlib-flip', 'mlib-oa-detail', 'mlib-oa-close', 'mlib-oa-scrim'].forEach(function (cls) {
       var n = overlay.querySelectorAll('.' + cls);
       for (var i = 0; i < n.length; i += 1) n[i].parentNode.removeChild(n[i]);
     });
