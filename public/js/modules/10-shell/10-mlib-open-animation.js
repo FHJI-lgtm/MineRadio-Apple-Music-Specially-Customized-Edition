@@ -807,8 +807,11 @@ var MLIB_OA_TAIL = 350;
     // ---- 滚动联动：p = clamp(scrollTop / heroH, 0, 1)，只写 --p（不改 blur 半径） ----
     var raf = 0;
     function updateP() {
-      var heroH = Math.max(1, Math.round(scroll.clientHeight * 0.75));
-      page.style.setProperty('--hero-h', heroH + 'px');
+      var ch = scroll.clientHeight || 0;
+      // 首帧 clientHeight 可能为 0：不要把它写进 --hero-h，否则英雄留白塌陷
+      if (ch > 120) page.style.setProperty('--hero-h', Math.round(ch * 0.75) + 'px');
+      var heroH = parseFloat(window.getComputedStyle(page).getPropertyValue('--hero-h')) || Math.round((ch || window.innerHeight) * 0.75);
+      if (!(heroH > 0)) heroH = 1;
       var p = Math.min(1, Math.max(0, scroll.scrollTop / heroH));
       page.style.setProperty('--p', String(Math.round(p * 1000) / 1000));
     }
@@ -817,6 +820,8 @@ var MLIB_OA_TAIL = 350;
       raf = requestAnimationFrame(function () { raf = 0; updateP(); });
     }, { passive: true });
     updateP();
+    requestAnimationFrame(function () { requestAnimationFrame(updateP); });
+    setTimeout(updateP, 120);
     window.addEventListener('resize', updateP, { passive: true });
     page.__mlibUpdateP = updateP;
 
