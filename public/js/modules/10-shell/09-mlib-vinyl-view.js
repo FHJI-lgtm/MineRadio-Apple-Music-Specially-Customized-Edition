@@ -559,7 +559,16 @@ function mlibLibraryIsOpen() {
   if (!lib || !lib.getClientRects || !lib.getClientRects().length) return false;
   var cs = window.getComputedStyle(lib);
   if (!cs || cs.display === 'none' || cs.visibility === 'hidden') return false;
-  return Number(cs.opacity || 1) > 0.01;
+  var r = lib.getBoundingClientRect();
+  if (r.width < 80 || r.height < 80) return false;
+  // 资料库 DOM 在首页仍可能有尺寸：用中心点命中测试判断它是否真的在最上层
+  try {
+    var x = Math.min(window.innerWidth - 4, Math.max(4, r.left + r.width / 2));
+    var y = Math.min(window.innerHeight - 4, Math.max(4, r.top + r.height / 2));
+    var hit = document.elementFromPoint(x, y);
+    if (!hit) return false;
+    return hit === lib || lib.contains(hit);
+  } catch (e) { return true; }
 }
 function applyMlibQueuePanel() {
   var on = !!(typeof fx === 'object' && fx && fx.mlibHideQueuePanel);
