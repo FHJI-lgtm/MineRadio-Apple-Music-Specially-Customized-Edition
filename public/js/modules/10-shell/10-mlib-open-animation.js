@@ -605,17 +605,6 @@ var MLIB_OA_TAIL = 350;
     back.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
     back.addEventListener('click', function () { startClosing('user'); });
     topbar.appendChild(back);
-    if (src.id) {
-      var share = document.createElement('button');
-      share.type = 'button'; share.className = 'mlib-flip-icon'; share.setAttribute('aria-label', '分享');
-      share.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M5 14v5h14v-5"/></svg>';
-      share.addEventListener('click', function () {
-        var text = (src.title || '') + (artist ? ' · ' + artist : '') + (src.cover ? '\n' + src.cover : '');
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text);
-        toast('已复制专辑信息');
-      });
-      topbar.appendChild(share);
-    }
     page.appendChild(topbar);
 
     var cover = document.createElement('div');
@@ -749,7 +738,14 @@ var MLIB_OA_TAIL = 350;
     }
     function onKey(e) {
       if (oaPhase !== 'opened') return;
-      if (e.key === 'Escape') { e.preventDefault(); startClosing('esc'); return; }
+      if (e.key === 'Escape') {
+        // 只退出专辑详情：阻止应用层「Esc 退出全屏」的处理器继续执行
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+        startClosing('esc');
+        return;
+      }
       var rows = list.querySelectorAll('.am-album-track');
       if (!rows.length) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -762,9 +758,9 @@ var MLIB_OA_TAIL = 350;
       }
       if (e.key === 'Enter' && focusedRow && focusedRow.click) { e.preventDefault(); focusedRow.click(); }
     }
-    document.addEventListener('keydown', onKey, true);
+    window.addEventListener('keydown', onKey, true);
     page.__mlibOnKey = onKey;
-    window.__mlibFlipKeyHandler = function (off) { if (off) document.removeEventListener('keydown', onKey, true); };
+    window.__mlibFlipKeyHandler = function (off) { if (off) window.removeEventListener('keydown', onKey, true); };
 
     page.addEventListener('click', function (e) {
       // 只有点到页面空白（非封面/右栏内容）才返回，避免误触控件
