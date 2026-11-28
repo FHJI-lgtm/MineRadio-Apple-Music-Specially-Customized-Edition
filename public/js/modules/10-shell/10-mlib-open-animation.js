@@ -1402,6 +1402,39 @@ var MLIB_OA_TAIL = 350;
       if (g && typeof resetMlibSlabGrid === 'function') resetMlibSlabGrid(g);
     });
   };
+  // 从播放器/粒子舞台进入音乐库：沿用「清空重载」方案，避免旧图层残留导致卡死/空白
+  function mlibLibraryEnterHook() {
+    try {
+      forceCloseDetail();
+      setTimeout(function () {
+        try {
+          ['mlib-albums-grid', 'mlib-playlists-grid'].forEach(function (id) {
+            var g = document.getElementById(id);
+            if (!g) return;
+            try { if (typeof teardownMlibSlabGrid === 'function') teardownMlibSlabGrid(g); } catch (e) {}
+            try { if (typeof isMlibVinylActive === 'function' && isMlibVinylActive()) resetMlibSlabGrid(g); } catch (e) {}
+          });
+        } catch (e) {}
+      }, 300);
+    } catch (e) {}
+  }
+  document.addEventListener('click', function (event) {
+    var t = event.target;
+    if (!t || !t.closest) return;
+    if (t.closest('#music-library-btn')) mlibLibraryEnterHook();
+  }, true);
+  (function watchLibraryVisible() {
+    var lib = document.getElementById('music-library');
+    if (!lib) { setTimeout(watchLibraryVisible, 800); return; }
+    var wasVisible = lib.offsetParent !== null;
+    try {
+      new MutationObserver(function () {
+        var vis = lib.offsetParent !== null;
+        if (vis && !wasVisible) mlibLibraryEnterHook();
+        wasVisible = vis;
+      }).observe(lib, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+    } catch (e) {}
+  })();
   // 源变化兜底（有些切换不经过导航点击）
   var lastSourceSeen = null;
   setInterval(function () {
