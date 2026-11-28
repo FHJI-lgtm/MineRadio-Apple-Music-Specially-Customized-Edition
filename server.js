@@ -6544,6 +6544,81 @@ const server = http.createServer(async (req, res) => {
     return out;
   }
 
+  // ---- MusicBrainz 元数据骨架（无密钥）----
+  // 用于校正曲目数 / 时长，并提供 MBID。1 req/s 限速 + 24h 内存缓存。
+  const __mbCache = new Map();
+  let __mbLastCall = 0;
+  async function __mbFetch(url) {
+    const wait = Math.max(0, 1100 - (Date.now() - __mbLastCall));
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    __mbLastCall = Date.now();
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'MineRadio/2.3.0 (https://github.com/FHJI-lgtm)' },
+    });
+    if (!res.ok) throw new Error('MB_HTTP_' + res.status);
+    return res.json();
+  }
+  function __mbNorm(s) {
+    return String(s || '').toLowerCase().replace(/[（(][^）)]*[）)]/g, ' ').replace(/[^0-9a-z\u4e00-\u9fa5]+/g, '');
+  }
+  if (pn === '/api/meta/musicbrainz') {
+    try {
+      const artist = String(url.searchParams.get('artist') || '').trim();
+      const album = String(url.searchParams.get('album') || '').trim();
+      if (!album) { sendJSON(res, { ok: false, error: 'MISSING_ALBUM' }); return; }
+      const key = __mbNorm(artist) + '|' + __mbNorm(album);
+      const cached = __mbCache.get(key);
+      if (cached && Date.now() - cached.at < 24 * 3600 * 1000) { sendJSON(res, cached.data); return; }
+      const q = 'release:"' + album.replace(/"/g, '') + '"' + (artist ? ' AND artist:"' + artist.replace(/"/g, '') + '"' : '');
+      const search = await __mbFetch('https://musicbrainz.org/ws/2/release/?query=' + encodeURIComponent(q) + '&fmt=json&limit=5');
+      const releases = (search && search.releases) || [];
+      const wantA = __mbNorm(artist);
+      let best = null;
+      releases.forEach((r0) => {
+        const nameOk = __mbNorm(r0.title) === __mbNorm(album);
+        const art = (r0['artist-credit'] || []).map((c) => (c && c.name) || '').join(' ');
+        const artOk = !wantA || __mbNorm(art).indexOf(wantA) >= 0 || wantA.indexOf(__mbNorm(art)) >= 0;
+        const score = (nameOk ? 2 : 0) + (artOk ? 1 : 0);
+        if (!best || score > best.score) best = { score, rel: r0 };
+      });
+      if (!best || best.score < 2) {
+        const empty = { ok: true, match: null };
+        __mbCache.set(key, { at: Date.now(), data: empty });
+        sendJSON(res, empty);
+        return;
+      }
+      const relId = best.rel.id;
+      const full = await __mbFetch('https://musicbrainz.org/ws/2/release/' + encodeURIComponent(relId) + '?inc=recordings&fmt=json');
+      const media = (full && full.media) || [];
+      let totalMs = 0;
+      const tracks = [];
+      media.forEach((m) => {
+        (m.tracks || []).forEach((t) => {
+          const len = Number(t.length) || 0;
+          totalMs += len;
+          tracks.push({ position: t.position, title: t.title, lengthMs: len });
+        });
+      });
+      const data = {
+        ok: true,
+        match: {
+          mbid: relId,
+          title: full.title,
+          artist: (full['artist-credit'] || []).map((c) => (c && c.name) || '').join(' '),
+          date: full.date || '',
+          trackCount: tracks.length,
+          totalMs: totalMs,
+          mediaCount: media.length,
+          tracks: tracks.slice(0, 200),
+        },
+      };
+      __mbCache.set(key, { at: Date.now(), data });
+      sendJSON(res, data);
+    } catch (err) {
+      sendJSON(res, { ok: false, error: 'MB_FAILED', message: err.message });
+    }
+    return;
+  }
   if (pn === '/api/apple/library/album/motion') {
     try {
       const catalogId = String(url.searchParams.get('catalogId') || '').trim();

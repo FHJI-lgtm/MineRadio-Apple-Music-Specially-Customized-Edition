@@ -715,7 +715,11 @@ var MLIB_OA_TAIL = 350;
 
     var footer = document.createElement('div');
     footer.className = 'mlib-flip-footer';
-    footer.textContent = src.rebuilt ? '曲目据资料库重建校验' : '';
+    var footBits = [];
+    if (src.rebuilt) footBits.push('曲目据资料库重建校验');
+    if (src.mb && src.mb.mbid) footBits.push('MusicBrainz ' + String(src.mb.mbid).slice(0, 8));
+    footer.textContent = footBits.join('  ·  ');
+    if (src.mb && src.mb.mbid) footer.setAttribute('title', 'MBID: ' + src.mb.mbid);
     side.appendChild(footer);
     page.appendChild(side);
 
@@ -1206,6 +1210,16 @@ var MLIB_OA_TAIL = 350;
       if (seq === detailSeq) src.error = src.error || 'NETWORK';
     }
     if (seq !== detailSeq) return src;
+    // MusicBrainz 骨架：校正专辑曲目总数并提供 MBID（无密钥，服务端 1 req/s 限速）
+    try {
+      var qa = '?artist=' + encodeURIComponent(artist) + '&album=' + encodeURIComponent(src.title || '');
+      var mbr = await fetch('/api/meta/musicbrainz' + qa, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).catch(function () { return {}; });
+      if (seq !== detailSeq) return src;
+      if (mbr && mbr.ok && mbr.match) {
+        src.mb = mbr.match;
+        if (mbr.match.trackCount) src.total = mbr.match.trackCount;
+      }
+    } catch (e) {}
     // 简介择优（第 1–3 步）：非 Apple 先用 Apple 编辑简介；没有就清洗 + 评分
     if (src.provider !== 'apple' && !src.isPlaylist) {
       var q0 = scoreDescription(src.desc, src.provider);
