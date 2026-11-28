@@ -982,7 +982,9 @@ var MLIB_OA_TAIL = 350;
     var sub = subEl ? String(subEl.textContent || '').trim() : '';
     return {
       isPlaylist: isPlaylist,
-      provider: providerOfId(isPlaylist ? String(card.getAttribute('data-mlib-playlist-id') || '') : String(card.getAttribute('data-album-id') || '')) || currentProvider(),
+      provider: providerOfId(isPlaylist ? String(card.getAttribute('data-mlib-playlist-id') || '') : String(card.getAttribute('data-album-id') || ''))
+        || (grid && grid.dataset && grid.dataset.mlibSource)
+        || currentProvider(),
       id: isPlaylist ? String(card.getAttribute('data-mlib-playlist-id') || '') : String(card.getAttribute('data-album-id') || ''),
       title: title,
       sub: sub,

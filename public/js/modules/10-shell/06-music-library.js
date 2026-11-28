@@ -138,6 +138,7 @@
       var list = Array.isArray(albums) ? albums : [];
       grid.innerHTML = list.map(albumCardHtml).join('');
       Array.prototype.forEach.call(grid.querySelectorAll('.mlib-art img'), bindCover);
+      grid.dataset.mlibSource = mlibActiveSource;
       grid.classList.remove('mlib-view-loading');
       grid.setAttribute('aria-busy', 'false');
       // 黑胶墙：渲染完成即显式重建薄板（观察器只作外部重建兜底）
@@ -1181,6 +1182,7 @@
         return true;
       });
       if (grid) {
+        grid.dataset.mlibSource = mlibActiveSource;
         grid.innerHTML = list.map(playlistCardHtml).join('');
         Array.prototype.forEach.call(grid.querySelectorAll('.mlib-art img'), bindCover);
         grid.classList.remove('mlib-view-loading');
