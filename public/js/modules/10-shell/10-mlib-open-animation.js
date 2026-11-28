@@ -557,7 +557,11 @@ var MLIB_OA_TAIL = 350;
   }
   function factsText(src) {
     var facts = [];
-    if (src.total) facts.push(src.total + ' 首');
+    // 国内源的 tracks 只包含「资料库里已保存的歌曲」，albumTotal 才是整张专辑数量；
+    // 数量必须按实际列出曲目算，否则会出现「16 首却只列 3 首」。
+    var count = (src.tracks || []).length;
+    var total = Number(src.total) || count;
+    if (count) facts.push(total > count ? (count + ' / ' + total + ' 首') : (count + ' 首'));
     if ((src.tracks || []).length) {
       var totalSec = 0;
       src.tracks.forEach(function (t) { totalSec += Number(t.duration || 0); });
