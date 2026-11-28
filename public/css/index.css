@@ -20451,3 +20451,128 @@ body.mlib-opening #am-playlist-detail-modal {
 /* 专辑页不再压暗/失焦舞台（按需求取消「退后」），翻面页本身不透明并置于歌词层之上 */
 /* 仅在音乐资料库内隐藏左侧歌单/队列栏（body 类由库可见性控制） */
 body.mlib-hide-queue #playlist-panel { display: none !important; pointer-events: none !important }
+
+/* ============================================================
+   专辑详情：Apple Music 艺人页式「滚动联动英雄图」
+   两层英雄图（清晰 + 预模糊）只驱动 opacity/transform；滚动只写 --p */
+.mlib-hero-page {
+  --p: 0;
+  --hero-h: 75vh;
+  position: absolute; inset: 0; overflow: hidden;
+  background: #0b0d0f; color: #fff;
+  z-index: 2
+}
+.mlib-hero-bg {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  transform: translate3d(0, calc(var(--p) * var(--hero-h) * 0.35), 0);
+  will-change: transform
+}
+.mlib-hero-img, .mlib-hero-blur {
+  position: absolute; inset: 0;
+  background-size: cover; background-position: center 30%; background-repeat: no-repeat
+}
+.mlib-hero-img {
+  opacity: calc(1 - min(1, var(--p) / 0.3))
+}
+.mlib-hero-blur {
+  filter: blur(44px) saturate(1.05);
+  transform: scale(1.1);
+  opacity: calc(min(1, var(--p) / 0.3) * (1 - min(1, max(0, (var(--p) - 0.3) / 0.45))))
+}
+.mlib-hero-dark {
+  position: absolute; inset: 0; background: #0b0d0f;
+  opacity: calc(0.55 * min(1, var(--p) / 0.35) + 0.35 * min(1, max(0, (var(--p) - 0.35) / 0.4)))
+}
+.mlib-hero-fade {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 58%;
+  background: linear-gradient(180deg, rgba(11,13,15,0) 0%, rgba(11,13,15,.55) 52%, #0b0d0f 100%)
+}
+.mlib-hero-page .mlib-flip-topbar {
+  position: fixed; top: clamp(16px, 2.6vh, 26px); right: clamp(18px, 2.4vw, 30px); z-index: 6
+}
+.mlib-hero-scroll {
+  position: absolute; inset: 0; z-index: 1;
+  overflow-y: auto; overflow-x: hidden;
+  scrollbar-width: none
+}
+.mlib-hero-scroll::-webkit-scrollbar { display: none }
+.mlib-hero-spacer {
+  height: var(--hero-h);
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 0 clamp(20px, 4vw, 48px); box-sizing: border-box
+}
+.mlib-hero-head {
+  width: 100%; max-width: 920px; text-align: center;
+  padding-bottom: clamp(20px, 4vh, 44px)
+}
+.mlib-hero-kicker { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.66) }
+.mlib-hero-title {
+  margin: 8px 0 0; font-size: clamp(40px, 5.2vw, 76px); line-height: 1.04;
+  font-weight: 800; letter-spacing: -.02em;
+  text-shadow: 0 2px 24px rgba(0,0,0,.45)
+}
+.mlib-hero-sub { margin-top: 8px; font-size: clamp(14px, 1.3vw, 18px); color: rgba(255,255,255,.62) }
+.mlib-hero-artist { margin-top: 6px; font-size: clamp(16px, 1.5vw, 20px); font-weight: 650; color: rgba(255,255,255,.9) }
+.mlib-hero-meta { margin-top: 8px; font-size: 12.5px; color: rgba(255,255,255,.55) }
+.mlib-hero-actions { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 22px }
+.mlib-hero-round {
+  width: 46px; height: 46px; border-radius: 50%; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.10); color: rgba(255,255,255,.92);
+  display: grid; place-items: center; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px)
+}
+.mlib-hero-round:hover { background: rgba(255,255,255,.18) }
+.mlib-hero-round.is-on { color: #ffd76a; border-color: rgba(255,215,106,.55) }
+.mlib-hero-play {
+  width: 58px; height: 58px; border-radius: 50%; border: 0; cursor: pointer;
+  background: #fff; color: #0b0d0f; display: grid; place-items: center;
+  box-shadow: 0 14px 34px rgba(0,0,0,.42)
+}
+.mlib-hero-play:hover { background: #f2f2f2 }
+.mlib-hero-play:disabled { opacity: .45; cursor: default }
+.mlib-hero-play svg { width: 24px; height: 24px }
+.mlib-hero-sections {
+  max-width: 980px; margin: 0 auto;
+  padding: 26px clamp(22px, 6vw, 64px) 96px;
+  background: linear-gradient(180deg, rgba(11,13,15,0) 0%, #0b0d0f 160px)
+}
+.mlib-hero-desc {
+  margin: 0; font-size: 13.5px; line-height: 1.65; color: rgba(255,255,255,.62);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden
+}
+.mlib-hero-desc.is-open { display: block; -webkit-line-clamp: unset; max-height: 240px; overflow: auto; scrollbar-width: none }
+.mlib-hero-desc.is-open::-webkit-scrollbar { display: none }
+.mlib-hero-desc-src { margin-top: 4px; font-size: 11px; color: rgba(255,255,255,.34) }
+.mlib-hero-more {
+  margin-top: 6px; border: 0; background: none; padding: 0; cursor: pointer;
+  color: rgba(140,190,200,.95); font: inherit; font-size: 12.5px
+}
+.mlib-hero-section-title { margin: 26px 0 8px; font-size: 19px; font-weight: 750 }
+.mlib-hero-tracks { display: flex; flex-direction: column }
+.mlib-hero-tracks .am-album-track {
+  display: grid; grid-template-columns: 36px minmax(0,1fr) auto;
+  align-items: center; gap: 14px; padding: 11px 8px;
+  border-bottom: 1px solid rgba(255,255,255,.07); border-radius: 8px; cursor: pointer
+}
+.mlib-hero-tracks .am-album-track:hover { background: rgba(255,255,255,.06) }
+.mlib-hero-tracks .am-album-track.is-focused { box-shadow: inset 0 0 0 1px rgba(255,255,255,.2) }
+.mlib-hero-tracks .am-album-track.is-playing { background: rgba(120,170,180,.14) }
+.mlib-hero-tracks .am-album-track-no { position: relative; text-align: right; font-size: 12px; color: rgba(255,255,255,.42); font-variant-numeric: tabular-nums }
+.mlib-hero-tracks .am-album-track:hover .am-album-track-no { color: transparent }
+.mlib-hero-tracks .am-album-track:hover .am-album-track-no::after {
+  content: ''; position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+  border-style: solid; border-width: 5px 0 5px 8px; border-color: transparent transparent transparent rgba(255,255,255,.9)
+}
+.mlib-hero-tracks .am-album-track.is-playing .am-album-track-no { color: transparent }
+.mlib-hero-tracks .am-album-track.is-playing .am-album-track-no::after {
+  content: ''; position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+  width: 14px; height: 12px; border: 0;
+  background: repeating-linear-gradient(90deg, rgba(150,210,220,.95) 0 2px, transparent 2px 5px);
+  background-size: 14px 100%; animation: mlibFlipBars .8s steps(2) infinite
+}
+.mlib-hero-tracks .am-album-track-name { font-size: 14.5px; color: rgba(255,255,255,.94); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.mlib-hero-tracks .am-album-track.is-playing .am-album-track-name { color: rgb(150,210,220) }
+.mlib-hero-tracks .am-album-track-artist { margin-top: 2px; font-size: 12px; color: rgba(255,255,255,.45); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.mlib-hero-tracks .am-album-track-dur { font-size: 12px; color: rgba(255,255,255,.45); font-variant-numeric: tabular-nums }
+.mlib-hero-tracks .am-album-skeleton { height: 14px; border-radius: 7px; margin: 12px 0; background: rgba(255,255,255,.08); opacity: 0; animation: mlibFlipSk .22s .15s forwards }
+.mlib-hero-tracks .am-album-status { padding: 16px 4px; color: rgba(255,255,255,.6); font-size: 13px }
+.mlib-hero-footer { margin-top: 26px; font-size: 11px; color: rgba(255,255,255,.32) }
