@@ -583,6 +583,11 @@ var MLIB_OA_TAIL = 350;
   function buildDetailPanel() {
     if (!overlay || !panelSource) return;
     var src = panelSource;
+    // 先清掉可能存在的旧翻面页（重建路径可能有多次），保证永远只有一层
+    ['mlib-flip', 'mlib-oa-detail', 'mlib-oa-close', 'mlib-oa-scrim'].forEach(function (cls) {
+      var n = overlay.querySelectorAll('.' + cls);
+      for (var k = n.length - 1; k >= 0; k -= 1) { if (n[k].parentNode) n[k].parentNode.removeChild(n[k]); }
+    });
     var stageEl = overlay.querySelector('.mlib-oa-stage');
     if (stageEl) stageEl.style.display = 'none';
     var chrome = overlay.querySelector('.mlib-oa-chrome');
