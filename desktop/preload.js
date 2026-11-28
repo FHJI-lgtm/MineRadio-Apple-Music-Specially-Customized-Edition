@@ -208,6 +208,8 @@ contextBridge.exposeInMainWorld('mineradio', {
     searchTracks: (payload) => ipcRenderer.invoke('amc:search', payload || {}),
     playTrack: (payload) => ipcRenderer.invoke('amc:play', payload || {}),
     playPlaylist: (payload) => ipcRenderer.invoke('amc:play-playlist', payload || {}),
+    // 专辑详情（翻面页）开合状态：主进程据此让 Esc 只关详情，不退出全屏
+    mlibFlipState: (open) => ipcRenderer.send('mlib-flip-open', open === true),
     playAlbum: (payload) => ipcRenderer.invoke('amc:play-album', payload || {}),
     playPlaylistShuffled: (payload) => ipcRenderer.invoke('amc:play-playlist-shuffled', payload || {}),
     openLogin: () => ipcRenderer.invoke('amc:open-login'),

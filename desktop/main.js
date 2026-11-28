@@ -1297,7 +1297,12 @@ function isEscapeAccelerator(value) {
   return normalized === 'escape' || normalized === 'esc';
 }
 
+// 专辑详情（翻面页）打开时，Esc 由渲染层只关闭详情，主进程不退出全屏
+let mlibFlipOpen = false;
+ipcMain.on('mlib-flip-open', (_event, open) => { mlibFlipOpen = open === true; });
+
 function requestFullDesktopEscapeExit(reason = 'escape-key') {
+  if (mlibFlipOpen) return false;
   const status = fullDesktopModeRuntime.getStatus(`${reason}-request`);
   if (fullDesktopEscapeExitPending
     || (status.enabled !== true && fullDesktopEnablePending !== true)) return false;

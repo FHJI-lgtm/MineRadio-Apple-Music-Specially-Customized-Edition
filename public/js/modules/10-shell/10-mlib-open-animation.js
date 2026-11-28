@@ -782,6 +782,7 @@ var MLIB_OA_TAIL = 350;
     overlay.appendChild(page);
     overlay.classList.add('is-detail', 'is-flip');
     document.body.classList.add('mlib-flip-open');
+    try { if (window.mineradio && window.mineradio.mlibFlipState) window.mineradio.mlibFlipState(true); } catch (e) {}
     overlay.style.opacity = '1';
     oaPhase = 'opened';
     oaLog('panel-built', { tracks: src.tracks.length });
