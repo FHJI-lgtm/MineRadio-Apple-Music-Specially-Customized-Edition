@@ -1058,8 +1058,19 @@ var MLIB_OA_TAIL = 350;
       try { teardownMlibSlabGrid(g); } catch (e) {}
     });
   }
+  function forceCloseDetail() {
+    try {
+      oaPhase = 'closed';
+      busy = false;
+      window.__mlibOaActiveId = 0;
+      if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      overlay = null;
+      document.body.classList.remove('mlib-opening');
+      if (heroCard) { heroCard.style.visibility = ''; heroCard = null; }
+    } catch (e) {}
+  }
   function abortAll() {
-    if (busy || overlay) { closeDetail(); }
+    forceCloseDetail();
     try { if (typeof sweepMlibSlabParts === 'function') sweepMlibSlabParts(); } catch (e) {}
   }
   // 手动恢复入口（排查用）
