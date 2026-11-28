@@ -554,10 +554,17 @@ function bindMlibViewStyleSeg() {
 function mlibSwLog() {}
 function mlibSwSnapshot() {}
 
+function mlibLibraryIsOpen() {
+  var lib = document.getElementById('music-library');
+  if (!lib || !lib.getClientRects || !lib.getClientRects().length) return false;
+  var cs = window.getComputedStyle(lib);
+  if (!cs || cs.display === 'none' || cs.visibility === 'hidden') return false;
+  return Number(cs.opacity || 1) > 0.01;
+}
 function applyMlibQueuePanel() {
   var on = !!(typeof fx === 'object' && fx && fx.mlibHideQueuePanel);
-  var lib = document.getElementById('music-library');
-  var libOpen = !!(lib && lib.offsetParent !== null);
+  var libOpen = mlibLibraryIsOpen();
+  window.__mlibLibOpenCache = libOpen;
   document.body.classList.toggle('mlib-hide-queue', on && libOpen);
   var seg = document.getElementById('mlib-queue-seg');
   if (seg) {
@@ -608,6 +615,11 @@ function initMlibVinylView() {
   bindMlibQueueSeg();
   applyMlibQueuePanel();
   watchLibraryVisibility();
+  // 离开资料库时隐藏的是上层容器，可能不改 #music-library 的属性；500ms 轮询兜底
+  setInterval(function () {
+    var open = mlibLibraryIsOpen();
+    if (open !== window.__mlibLibOpenCache) applyMlibQueuePanel();
+  }, 500);
   ensureMlibVinylPill();
   mlibVinylGrids().forEach(function (grid) {
     bindMlibSlabInput(grid);
