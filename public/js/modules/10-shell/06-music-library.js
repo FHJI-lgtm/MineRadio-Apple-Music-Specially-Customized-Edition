@@ -1105,6 +1105,18 @@
       // 直接渲染即可；只有 Apple 源才需要后台单独补维基简介。
       if (epD && epD.usesWikiApi) {
         fetchArtistBioIfMissing(artistId, data.name || artistDetailState.name, data.wikiLang || (data.wiki && data.wiki.lang));
+      } else {
+        // 非 Apple 源：优先用该源自己返回的简介；若为空，再用 Apple 维基简介补齐（仅艺人）
+        var bioBox = document.getElementById('mlib-artist-hero-bio');
+        var bioTextEl = document.getElementById('mlib-artist-bio-text');
+        var bioEmpty = !bioBox || bioBox.hidden || !bioTextEl || !String(bioTextEl.textContent || '').trim();
+        if (bioEmpty) {
+          var wikiFallback = prefetchArtistWiki(artistId, data.name || artistDetailState.name);
+          Promise.resolve(wikiFallback).then(function (wiki) {
+            if (seq !== artistDetailState.seq) return;
+            if (wiki) renderArtistBio(wiki);
+          }).catch(function () {});
+        }
       }
       // 渲染完成后**再次**置顶：打开详情时先把列表隐藏，滚动容器高度会瞬间塌缩，
       // scrollTop 被浏览器钳到 0；内容渲染回来后浏览器会恢复旧值，
