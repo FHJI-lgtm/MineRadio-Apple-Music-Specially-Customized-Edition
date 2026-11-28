@@ -20350,7 +20350,8 @@ body.mlib-opening #am-playlist-detail-modal {
 .mlib-oa-side::before { background: linear-gradient(to right, rgba(255,255,255,.55), rgba(255,255,255,0)) }
 /* ============================================================
    书架页「翻面」：左方形封面 + 右内容栏，舞台退到后面 */
-.mlib-oa.is-flip { z-index: 9800 }
+.mlib-oa.is-flip { z-index: 9800; pointer-events: auto }
+.mlib-flip, .mlib-flip * { pointer-events: auto }
 .mlib-flip {
   --mlib-theme-a: 30, 42, 52;
   --mlib-theme-light: 46, 62, 74;
