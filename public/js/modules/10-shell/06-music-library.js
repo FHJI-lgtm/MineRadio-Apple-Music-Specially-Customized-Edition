@@ -1146,6 +1146,43 @@
     }
     return mask;
   }
+  function artistStyle() {
+    return (typeof fx === 'object' && fx && fx.mlibArtistStyle === 'legacy') ? 'legacy' : 'card';
+  }
+  window.setMlibArtistStyle = function (value, opts) {
+    opts = opts || {};
+    var v = value === 'legacy' ? 'legacy' : 'card';
+    if (typeof fx === 'object' && fx) fx.mlibArtistStyle = v;
+    var seg = document.getElementById('mlib-artist-style-seg');
+    if (seg) {
+      Array.prototype.forEach.call(seg.querySelectorAll('[data-mlib-artist]'), function (btn) {
+        var on = btn.getAttribute('data-mlib-artist') === v;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    // 若艺人页正开着，实时切换形态
+    var detail = document.getElementById('mlib-artist-detail');
+    var open = detail && detail.classList.contains('is-card');
+    if (v === 'legacy' && open) unmountArtistCard();
+    if (v === 'card' && detail && !detail.hidden && !open) mountArtistCard();
+    if (opts.persist === true && typeof saveLyricLayout === 'function') {
+      try { saveLyricLayout({ user: true, reason: 'mlibArtistStyle' }); } catch (e) {}
+    }
+    return v;
+  };
+  function bindMlibArtistStyleSeg() {
+    var seg = document.getElementById('mlib-artist-style-seg');
+    if (!seg || seg.dataset.mlibArtistBound === '1') return;
+    seg.dataset.mlibArtistBound = '1';
+    seg.addEventListener('click', function (event) {
+      var btn = event.target && event.target.closest ? event.target.closest('[data-mlib-artist]') : null;
+      if (!btn) return;
+      window.setMlibArtistStyle(btn.getAttribute('data-mlib-artist'), { persist: true });
+      if (typeof showToast === 'function') showToast(btn.getAttribute('data-mlib-artist') === 'legacy' ? '艺人页：旧版页面' : '艺人页：卡片');
+    });
+    window.setMlibArtistStyle((typeof fx === 'object' && fx) ? fx.mlibArtistStyle : 'card', { persist: false });
+  }
   function mountArtistCard() {
     var detail = document.getElementById('mlib-artist-detail');
     if (!detail) return;
@@ -1194,7 +1231,7 @@
     artistDetailState.artistId = id;
     artistDetailState.name = String(name || '');
     setArtistPane(true);
-    mountArtistCard();
+    if (artistStyle() === 'card') mountArtistCard();
     loadArtistDetail(id);
   };
 

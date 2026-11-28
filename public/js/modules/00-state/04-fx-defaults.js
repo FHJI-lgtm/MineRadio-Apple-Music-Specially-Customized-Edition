@@ -62,6 +62,7 @@ var fxDefaults = {
   // 资料库封面卡片圆角（px）。18 = 原样式；0 = 方形。
   albumCardRadius: 18,
   mlibHideQueuePanel: false,
+  mlibArtistStyle: 'card',
   // 资料库视图风格：'grid' = 原有网格；'vinyl' = 3D 黑胶墙（仅专辑与歌单）。
   mlibViewStyle: 'grid',
   windowBackgroundOpacity: 1,
