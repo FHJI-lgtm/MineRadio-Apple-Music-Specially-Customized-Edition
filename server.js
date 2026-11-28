@@ -6549,19 +6549,31 @@ const server = http.createServer(async (req, res) => {
   function __normAlbum(s) {
     return String(s || '').toLowerCase().replace(/[（(][^）)]*[）)]/g, ' ').replace(/[^0-9a-z\u4e00-\u9fa5]+/g, '');
   }
-  async function __tadbSearch(artist, album) {
-    const key = __normAlbum(artist) + '|' + __normAlbum(album);
+  // 宽松键：只去括号、去首尾空白，保留 ÷ 这类符号（否则 ÷ 会被归一成空串）
+  function __albumKey(s) {
+    return String(s || '').toLowerCase().replace(/[（(][^）)]*[）)]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function __albumNameOk(rowName, wantName) {
+    var a = __albumKey(rowName), b = __albumKey(wantName);
+    if (!a || !b) return false;
+    if (a === b) return true;
+    if (b.length >= 2 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)) return true;
+    return false;
+  }
+  async function __tadbSearch(artist, album, year) {
+    const key = __normAlbum(artist) + '|' + __normAlbum(album) + '|' + String(year || '');
     const hit = __tadbCache.get(key);
     if (hit && Date.now() - hit.at < 24 * 3600 * 1000) return hit.data;
     const pick = (arr) => {
-      const want = __normAlbum(album);
       let best = null;
       (arr || []).forEach((a) => {
-        const n = __normAlbum(a.strAlbum);
-        const ok = n && (n === want || n.indexOf(want) >= 0 || want.indexOf(n) >= 0);
-        if (ok) best = best || a;
+        if (!__albumNameOk(a.strAlbum, album)) return;
+        let score = 2;
+        if (artist && __normAlbum(a.strArtist) && __normAlbum(a.strArtist).indexOf(__normAlbum(artist)) >= 0) score += 1;
+        if (year && String(a.intYearReleased || '') === String(year)) score += 1;
+        if (!best || score > best.score) best = { score: score, row: a };
       });
-      return best || (arr && arr[0]) || null;
+      return best ? best.row : null;   // 不再回退到「第一张」
     };
     let albumRow = null;
     try {
@@ -6599,8 +6611,9 @@ const server = http.createServer(async (req, res) => {
     try {
       const artist = String(url.searchParams.get('artist') || '').trim();
       const album = String(url.searchParams.get('album') || '').trim();
+      const year = String(url.searchParams.get('year') || '').trim();
       if (!album) { sendJSON(res, { ok: false, error: 'MISSING_ALBUM' }); return; }
-      sendJSON(res, await __tadbSearch(artist, album));
+      sendJSON(res, await __tadbSearch(artist, album, year));
     } catch (err) {
       sendJSON(res, { ok: false, error: 'TADB_FAILED', message: err.message });
     }

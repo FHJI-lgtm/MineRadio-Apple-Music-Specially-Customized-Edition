@@ -1229,7 +1229,7 @@ var MLIB_OA_TAIL = 350;
         // Apple 不可用/未命中：用 TheAudioDB 的编辑简介（免费 key 走服务端代理）
         if (!better) {
           try {
-            var tadb = await fetch('/api/meta/audiodb?artist=' + encodeURIComponent(artist) + '&album=' + encodeURIComponent(src.title || ''), { credentials: 'same-origin' })
+            var tadb = await fetch('/api/meta/audiodb?artist=' + encodeURIComponent(artist) + '&album=' + encodeURIComponent(src.title || '') + '&year=' + encodeURIComponent(String((src.sub || '').split('·')[1] || '').trim()), { credentials: 'same-origin' })
               .then(function (r) { return r.json(); }).catch(function () { return {}; });
             if (seq !== detailSeq) return src;
             if (tadb && tadb.ok && tadb.match && tadb.match.description) {
