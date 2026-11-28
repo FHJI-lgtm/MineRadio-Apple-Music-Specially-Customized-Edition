@@ -20350,6 +20350,7 @@ body.mlib-opening #am-playlist-detail-modal {
 .mlib-oa-side::before { background: linear-gradient(to right, rgba(255,255,255,.55), rgba(255,255,255,0)) }
 /* ============================================================
    书架页「翻面」：左方形封面 + 右内容栏，舞台退到后面 */
+.mlib-oa.is-flip { z-index: 9800 }
 .mlib-flip {
   --mlib-theme-a: 30, 42, 52;
   --mlib-theme-light: 46, 62, 74;
@@ -20438,9 +20439,4 @@ body.mlib-opening #am-playlist-detail-modal {
   background: rgba(255,255,255,.08); opacity: 0; animation: mlibFlipSk .22s .15s forwards }
 @keyframes mlibFlipSk { to { opacity: 1 } }
 .mlib-flip .am-album-status { padding: 18px 4px; color: rgba(255,255,255,.6); font-size: 13px }
-/* 舞台退后：歌词淡出、点阵变淡轻微失焦 */
-body.mlib-flip-open .mlib-view { opacity: .26; filter: blur(2px) saturate(.85);
-  transition: opacity .35s ease, filter .35s ease }
-body.mlib-flip-open #lyrics-stage, body.mlib-flip-open .lyrics-stage,
-body.mlib-flip-open .lyric-line, body.mlib-flip-open #lyrics { opacity: .06 !important;
-  transition: opacity .3s ease }
+/* 专辑页不再压暗/失焦舞台（按需求取消「退后」），翻面页本身不透明并置于歌词层之上 */
