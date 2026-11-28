@@ -1188,6 +1188,11 @@ var MLIB_OA_TAIL = 350;
           src.descScore = scoreDescription(src.desc).score;
         }
       }
+      // 未走 Apple 择优也补上来源标注（高分段直接采用原来源文案）
+      if (src.desc && !src.descSource) {
+        src.descSource = ({ qq: 'QQ 音乐', kugou: '酷狗音乐', netease: '网易云音乐', qishui: '汽水音乐', spotify: 'Spotify' })[src.provider] || '原来源';
+        src.descScore = scoreDescription(src.desc).score;
+      }
     } else if (src.provider === 'apple' && src.desc) {
       src.descSource = 'Apple Music（编辑简介）';
       src.descScore = 0.95;
