@@ -655,8 +655,9 @@ var MLIB_OA_TAIL = 350;
       side.appendChild(meta);
     }
     if (src.desc) {
+      var lowQuality = typeof src.descScore === 'number' && src.descScore < 0.6;
       var desc = document.createElement('p');
-      desc.className = 'mlib-flip-desc';
+      desc.className = 'mlib-flip-desc' + (lowQuality ? ' is-low' : '');
       desc.textContent = src.desc;
       side.appendChild(desc);
       var toggle = document.createElement('button');
@@ -664,9 +665,15 @@ var MLIB_OA_TAIL = 350;
       toggle.textContent = '展开简介';
       toggle.addEventListener('click', function () {
         var open = desc.classList.toggle('is-open');
-        toggle.textContent = open ? '收起' : '展开简介';
+        toggle.textContent = open ? '收起' : (lowQuality ? '展开原文' : '展开简介');
       });
       side.appendChild(toggle);
+      if (src.descSource) {
+        var srcLine = document.createElement('div');
+        srcLine.className = 'mlib-flip-desc-src';
+        srcLine.textContent = '简介来源：' + src.descSource;
+        side.appendChild(srcLine);
+      }
     }
 
     var actions = document.createElement('div');
@@ -952,6 +959,87 @@ var MLIB_OA_TAIL = 350;
   }
   // 归一化只用于展示；必须保留原始字段（id / provider / albumId / durationMs…），
   // 否则 playSongsInApp → toPlayableSong 会因缺 id 把整列过滤掉（非 Apple 源静默不播）。
+  var __mlibAppleIndex = null;
+  function appleLibraryIndex() {
+    if (!__mlibAppleIndex) {
+      __mlibAppleIndex = fetch('/api/apple/library/index', { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .catch(function () { return { albums: [] }; });
+    }
+    return __mlibAppleIndex;
+  }
+  function normAlbumName(s) {
+    return String(s || '')
+      .toLowerCase()
+      .replace(/[（(][^）)]*[）)]/g, ' ')
+      .replace(/\s*[-–—]\s*(single|ep|album|lp)\b.*$/i, ' ')
+      .replace(/[^0-9a-z\u4e00-\u9fa5]+/g, '');
+  }
+  // 国内源简介的营销词（命中即整段丢弃）
+  var DESC_SPAM_WORDS = ['购买', '数字专辑', '专辑购买', '抽奖', '领取', '客服', 'QQ群', 'qq群', '限时', '折扣', '优惠', '官网', '链接', '现货', '预售', '签售', '周边', '门票', '巡演', '扫码', '活动详情', '立即抢购', '专属编', '试听下载', '元/'];
+  function scoreDescription(text) {
+    var t = String(text || '').trim();
+    if (!t) return { score: 0, spam: 0, urls: 0 };
+    var spam = 0;
+    DESC_SPAM_WORDS.forEach(function (w) { if (t.indexOf(w) >= 0) spam += 1; });
+    var urls = (t.match(/https?:\/\//g) || []).length;
+    var digits = (t.match(/\d/g) || []).length;
+    var len = t.length;
+    var score = 1;
+    score -= Math.min(0.6, spam * 0.12);
+    score -= Math.min(0.2, urls * 0.1);
+    score -= Math.min(0.15, digits / Math.max(80, len) * 0.6);
+    if (len < 40) score -= 0.1;
+    if (len > 600) score -= 0.08;
+    return { score: Math.max(0, Math.min(1, score)), spam: spam, urls: urls };
+  }
+  // 分段清洗：按句切，丢弃营销句，保留前若干句
+  function sanitizeDescription(text) {
+    var raw = String(text || '');
+    var parts = raw.split(/[。！？\n]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    var kept = [];
+    parts.forEach(function (p) {
+      var hit = DESC_SPAM_WORDS.some(function (w) { return p.indexOf(w) >= 0; });
+      if (/https?:\/\//.test(p)) hit = true;
+      if (!hit) kept.push(p);
+    });
+    var text2 = kept.join('。');
+    if (text2.length > 260) text2 = text2.slice(0, 258).replace(/[，、；]$/, '') + '…';
+    return { text: text2 || '', kept: kept.length, total: parts.length };
+  }
+  // 用专辑名 + 艺人在 Apple 资料库里找同名专辑，再取编辑简介（质量最高）
+  async function appleNotesByMeta(title, artist) {
+    try {
+      var idx = await appleLibraryIndex();
+      var list = (idx && idx.albums) || [];
+      var nt = normAlbumName(title);
+      if (!nt) return '';
+      var na = String(artist || '').toLowerCase().trim();
+      var best = null;
+      for (var i = 0; i < list.length; i += 1) {
+        var a = list[i];
+        var n = normAlbumName(a && a.name);
+        if (!n) continue;
+        var nameOk = n === nt || (n.length > 3 && (n.indexOf(nt) >= 0 || nt.indexOf(n) >= 0));
+        if (!nameOk) continue;
+        var art = String((a && a.artist) || '').toLowerCase();
+        var artistOk = !na || art.indexOf(na) >= 0 || na.indexOf(art) >= 0;
+        if (artistOk) { best = a; break; }
+        if (!best) best = a;
+      }
+      if (!best || !best.id) return '';
+      var res = await fetch('/api/apple/library/album/notes?id=' + encodeURIComponent(best.id), { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .catch(function () { return {}; });
+      var an = res && res.albumNotes;
+      var notes = an && an.editorialNotes;
+      var text = '';
+      if (typeof notes === 'string') text = notes;
+      else if (notes && typeof notes === 'object') text = String(notes.standard || notes.short || '');
+      if (!text && an && typeof an.description === 'string') text = an.description;
+      return cleanDesc(text);
+    } catch (e) { return ''; }
+  }
   function cleanDesc(raw) {
     return String(raw || '')
       .replace(/<br\s*\/?>/gi, ' ')
@@ -1083,6 +1171,27 @@ var MLIB_OA_TAIL = 350;
       if (seq === detailSeq) src.error = src.error || 'NETWORK';
     }
     if (seq !== detailSeq) return src;
+    // 简介择优（第 1–3 步）：非 Apple 先用 Apple 编辑简介；没有就清洗 + 评分
+    if (src.provider !== 'apple' && !src.isPlaylist) {
+      var q0 = scoreDescription(src.desc);
+      if (!src.desc || q0.score < 0.72) {
+        var better = await appleNotesByMeta(src.title, artist);
+        if (seq !== detailSeq) return src;
+        if (better) {
+          src.desc = better;
+          src.descSource = 'Apple Music（编辑简介）';
+          src.descScore = 0.95;
+        } else if (src.desc) {
+          var san = sanitizeDescription(src.desc);
+          if (san.text) src.desc = san.text;
+          src.descSource = ({ qq: 'QQ 音乐', kugou: '酷狗音乐', netease: '网易云音乐', qishui: '汽水音乐', spotify: 'Spotify' })[src.provider] || '原来源';
+          src.descScore = scoreDescription(src.desc).score;
+        }
+      }
+    } else if (src.provider === 'apple' && src.desc) {
+      src.descSource = 'Apple Music（编辑简介）';
+      src.descScore = 0.95;
+    }
     src.ready = true;
     src.status = (src.tracks && src.tracks.length) ? 'ready' : (src.error ? 'error' : 'empty');
     oaLog('data:ready', { tracks: src.tracks.length, status: src.status, error: src.error || '' });

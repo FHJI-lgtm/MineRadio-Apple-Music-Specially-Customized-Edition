@@ -20394,6 +20394,8 @@ body.mlib-opening #am-playlist-detail-modal {
 .mlib-flip-meta { font-size: 12.5px; color: rgba(255,255,255,.52) }
 .mlib-flip-desc { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: rgba(255,255,255,.6);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.mlib-flip-desc.is-low { -webkit-line-clamp: 1 }
+.mlib-flip-desc-src { margin-top: 2px; font-size: 11px; color: rgba(255,255,255,.34) }
 .mlib-flip-desc.is-open { display: block; -webkit-line-clamp: unset; max-height: 180px; overflow: auto; scrollbar-width: none }
 .mlib-flip-desc.is-open::-webkit-scrollbar { display: none }
 .mlib-flip-more { align-self: flex-start; border: 0; background: none; padding: 0; cursor: pointer;
