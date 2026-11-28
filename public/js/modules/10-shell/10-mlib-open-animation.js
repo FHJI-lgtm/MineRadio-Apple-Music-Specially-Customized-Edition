@@ -1060,16 +1060,7 @@ var MLIB_OA_TAIL = 350;
   }
   function abortAll() {
     if (busy || overlay) { closeDetail(); }
-    // 换源 = 清空重载：拆掉所有面片/反光并把网格清空，
-    // 等新源数据 render 后由 resetMlibSlabGrid 重新建墙（避免任何残留状态）。
-    var grids = ['mlib-albums-grid', 'mlib-playlists-grid'];
-    grids.forEach(function (id) {
-      var g = document.getElementById(id);
-      if (!g) return;
-      try { if (typeof teardownMlibSlabGrid === 'function') teardownMlibSlabGrid(g); } catch (e) {}
-      try { if (typeof sweepMlibSlabParts === 'function') sweepMlibSlabParts(); } catch (e) {}
-      try { g.innerHTML = ''; } catch (e) {}
-    });
+    try { if (typeof sweepMlibSlabParts === 'function') sweepMlibSlabParts(); } catch (e) {}
   }
   // 手动恢复入口（排查用）
   window.__mlibRebuildWall = function () {

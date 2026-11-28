@@ -587,6 +587,18 @@
   // 每个视图的 loaded 标记也要重置 —— 否则新源会以为"已加载过"而不再取数。
   function clearSourceViewsForSwitch() {
     var grids = ['mlib-albums-grid', 'mlib-artists-grid', 'mlib-playlists-grid'];
+    // 黑胶模式：换源彻底清空重载 —— 拆掉面片/反光并清空网格，
+    // 之后由新源的 render() 重新建墙，杜绝任何残留状态。
+    try {
+      if (typeof isMlibVinylActive === 'function' && isMlibVinylActive()) {
+        grids.forEach(function (id) {
+          var g = document.getElementById(id);
+          if (!g) return;
+          try { if (typeof teardownMlibSlabGrid === 'function') teardownMlibSlabGrid(g); } catch (e) {}
+          g.innerHTML = '';
+        });
+      }
+    } catch (e) {}
     grids.forEach(function (id) {
       var g = document.getElementById(id);
       if (g) {
