@@ -6371,6 +6371,84 @@ const server = http.createServer(async (req, res) => {
 
   // 艺人简介（Wikipedia）：独立端点，供详情页稍后补齐或重试。
   // 不编造：拿不到就返回 ok:true, wiki:null（前端不显示该区块）。
+  // ---- Apple 艺人页长简介：抓公开页面 JSON-LD（schema:music-group.description）----
+  // 无头浏览器不必要：页面 SSR 里就带完整文案。内存 + 磁盘双缓存，24h 过期。
+  const __webBioCache = new Map();
+  const __WEB_BIO_TTL = 24 * 3600 * 1000;
+  const __WEB_BIO_FILE = path.join(__dirname, 'data', 'apple-artist-web-bio.json');
+  let __webBioLoaded = false;
+  function __loadWebBioCache() {
+    if (__webBioLoaded) return;
+    __webBioLoaded = true;
+    try {
+      fs.mkdirSync(path.dirname(__WEB_BIO_FILE), { recursive: true });
+      if (fs.existsSync(__WEB_BIO_FILE)) {
+        const raw = JSON.parse(fs.readFileSync(__WEB_BIO_FILE, 'utf8'));
+        Object.keys(raw || {}).forEach((k) => { if (raw[k] && raw[k].at) __webBioCache.set(k, raw[k]); });
+      }
+    } catch (_) {}
+  }
+  function __saveWebBioCache() {
+    try {
+      const obj = {};
+      __webBioCache.forEach((v, k) => { obj[k] = v; });
+      fs.writeFileSync(__WEB_BIO_FILE, JSON.stringify(obj), 'utf8');
+    } catch (_) {}
+  }
+  function __stripTags(s) {
+    return String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/[ \t]+/g, ' ').trim();
+  }
+  async function __fetchAppleWebBio(artistUrl, artistId, name) {
+    let u = String(artistUrl || '').trim();
+    if (!u && artistId) u = 'https://music.apple.com/cn/artist/x/' + encodeURIComponent(artistId);
+    if (!u) return null;
+    // 统一走 cn 店面（中文简介），保留 artist 段与 id
+    u = u.replace(/https?:\/\/music\.apple\.com\/([a-z]{2})\/artist\//i, 'https://music.apple.com/cn/artist/');
+    const key = artistId || u;
+    __loadWebBioCache();
+    const hit = __webBioCache.get(key);
+    if (hit && Date.now() - hit.at < __WEB_BIO_TTL) return hit.bio;
+    try {
+      const res = await fetch(u, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36',
+          'Accept-Language': 'zh-CN,zh;q=0.9',
+        },
+      });
+      if (!res.ok) return null;
+      const html = await res.text();
+      let text = '';
+      const m = html.match(/<script[^>]+id=["']?schema:music-group["']?[^>]*>([\s\S]*?)<\/script>/i);
+      if (m) {
+        try {
+          const j = JSON.parse(m[1]);
+          text = String(j.description || '').trim();
+        } catch (_) {}
+      }
+      if (!text) {
+        const m2 = html.match(/"description"\s*:\s*"((?:[^"\\]|\\.){80,})"/);
+        if (m2) { try { text = JSON.parse('"' + m2[1] + '"'); } catch (_) {} }
+      }
+      text = __stripTags(text);
+      if (!text) { __webBioCache.set(key, { at: Date.now(), bio: null }); __saveWebBioCache(); return null; }
+      const bio = { text: text, url: u, artistId: artistId || '', name: name || '' };
+      __webBioCache.set(key, { at: Date.now(), bio: bio });
+      __saveWebBioCache();
+      return bio;
+    } catch (_) { return null; }
+  }
+  if (pn === '/api/apple/artist/web-bio') {
+    try {
+      const artistId = String(url.searchParams.get('id') || '').trim();
+      const name = String(url.searchParams.get('name') || '').trim();
+      const artistUrl = String(url.searchParams.get('url') || '').trim();
+      const bio = await __fetchAppleWebBio(artistUrl, artistId, name);
+      sendJSON(res, { ok: true, bio: bio || null });
+    } catch (err) {
+      sendJSON(res, { ok: false, error: 'WEB_BIO_FAILED', message: err.message, bio: null });
+    }
+    return;
+  }
   // ---- Apple 官方艺人简介（catalog artist + extend=editorialNotes）----
   const __artistBioCache = new Map();
   function __stripHtml(s) {
@@ -6417,7 +6495,7 @@ const server = http.createServer(async (req, res) => {
           if (/[\u4e00-\u9fa5]/.test(text.slice(0, 60))) break;
         }
       }
-      const data = { ok: true, bio: bioText ? { text: bioText, storefront: bioSf, artistId: artistId, url: artistUrl } : null };
+      const data = { ok: true, artistId: artistId, artistUrl: artistUrl, bio: bioText ? { text: bioText, storefront: bioSf, artistId: artistId, url: artistUrl } : null };
       __artistBioCache.set(name, { at: Date.now(), data });
       sendJSON(res, data);
     } catch (err) {

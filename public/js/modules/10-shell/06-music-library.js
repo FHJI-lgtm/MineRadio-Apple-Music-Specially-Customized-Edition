@@ -1062,6 +1062,7 @@
   // 只在后台把结果补上；拿不到就什么都不做。
   var artistWikiCache = Object.create(null);
   var artistBioCache = Object.create(null);
+  var artistBioUrlCache = Object.create(null);
   // Apple 官方艺人简介（按名字搜索 catalog artist + editorialNotes），会话内缓存
   function prefetchAppleArtistBio(name) {
     var key = String(name || '').trim();
@@ -1070,6 +1071,7 @@
     return apiJson('/api/apple/artist/bio?name=' + encodeURIComponent(key)).then(function (data) {
       var bio = (data && data.bio) || null;
       artistBioCache[key] = bio;
+      artistBioUrlCache[key] = (data && data.artistUrl) || '';
       return bio;
     }).catch(function () { artistBioCache[key] = null; return null; });
   }
@@ -1086,9 +1088,22 @@
         renderArtistBio({ extract: bio.text, source: 'Apple Music', url: bio.url || '' });
         return;
       }
-      return prefetchArtistWiki(artistId, name).then(function (wiki) {
+      // 官方短文没有时，再抓公开艺人页的完整简介（服务端抓取 + 磁盘缓存）
+      var urls = artistBioUrlCache[String(name || '').trim()] || '';
+      var webBio = urls
+        ? apiJson('/api/apple/artist/web-bio?id=' + encodeURIComponent(artistId) + '&name=' + encodeURIComponent(name || '') + '&url=' + encodeURIComponent(urls))
+            .then(function (r) { return (r && r.bio) || null; }).catch(function () { return null; })
+        : Promise.resolve(null);
+      return Promise.resolve(webBio).then(function (longBio) {
         if (seq !== artistDetailState.seq) return;
-        if (wiki) renderArtistBio(wiki);
+        if (longBio && longBio.text) {
+          renderArtistBio({ extract: longBio.text, source: 'Apple Music', url: longBio.url || '' });
+          return;
+        }
+        return prefetchArtistWiki(artistId, name).then(function (wiki) {
+          if (seq !== artistDetailState.seq) return;
+          if (wiki) renderArtistBio(wiki);
+        });
       });
     }).catch(function () {});
   }
