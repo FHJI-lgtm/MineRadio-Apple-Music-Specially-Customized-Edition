@@ -6544,6 +6544,68 @@ const server = http.createServer(async (req, res) => {
     return out;
   }
 
+  // ---- TheAudioDB 简介（免费 key 123；无 lookup 权限，只走 searchalbum）----
+  const __tadbCache = new Map();
+  function __normAlbum(s) {
+    return String(s || '').toLowerCase().replace(/[（(][^）)]*[）)]/g, ' ').replace(/[^0-9a-z\u4e00-\u9fa5]+/g, '');
+  }
+  async function __tadbSearch(artist, album) {
+    const key = __normAlbum(artist) + '|' + __normAlbum(album);
+    const hit = __tadbCache.get(key);
+    if (hit && Date.now() - hit.at < 24 * 3600 * 1000) return hit.data;
+    const pick = (arr) => {
+      const want = __normAlbum(album);
+      let best = null;
+      (arr || []).forEach((a) => {
+        const n = __normAlbum(a.strAlbum);
+        const ok = n && (n === want || n.indexOf(want) >= 0 || want.indexOf(n) >= 0);
+        if (ok) best = best || a;
+      });
+      return best || (arr && arr[0]) || null;
+    };
+    let albumRow = null;
+    try {
+      if (artist) {
+        const r1 = await fetch('https://www.theaudiodb.com/api/v1/json/123/searchalbum.php?s=' + encodeURIComponent(artist) + '&a=' + encodeURIComponent(album));
+        const j1 = await r1.json();
+        albumRow = pick(j1 && j1.album);
+      }
+      if (!albumRow && artist) {
+        const r2 = await fetch('https://www.theaudiodb.com/api/v1/json/123/searchalbum.php?s=' + encodeURIComponent(artist));
+        const j2 = await r2.json();
+        albumRow = pick(j2 && j2.album);
+      }
+    } catch (e) {
+      const err = { ok: false, error: 'TADB_FAILED', message: e.message };
+      return err;
+    }
+    const data = albumRow ? {
+      ok: true,
+      match: {
+        title: albumRow.strAlbum || '',
+        artist: albumRow.strArtist || '',
+        year: albumRow.intYearReleased || '',
+        genre: albumRow.strGenre || '',
+        style: albumRow.strStyle || '',
+        description: String(albumRow.strDescriptionCN || albumRow.strDescription || '').trim(),
+        descriptionLang: albumRow.strDescriptionCN ? 'zh' : (albumRow.strDescription ? 'en' : ''),
+        thumb: albumRow.strAlbumThumbHQ || albumRow.strAlbumThumb || '',
+      },
+    } : { ok: true, match: null };
+    __tadbCache.set(key, { at: Date.now(), data });
+    return data;
+  }
+  if (pn === '/api/meta/audiodb') {
+    try {
+      const artist = String(url.searchParams.get('artist') || '').trim();
+      const album = String(url.searchParams.get('album') || '').trim();
+      if (!album) { sendJSON(res, { ok: false, error: 'MISSING_ALBUM' }); return; }
+      sendJSON(res, await __tadbSearch(artist, album));
+    } catch (err) {
+      sendJSON(res, { ok: false, error: 'TADB_FAILED', message: err.message });
+    }
+    return;
+  }
   // ---- MusicBrainz 元数据骨架（无密钥）----
   // 用于校正曲目数 / 时长，并提供 MBID。1 req/s 限速 + 24h 内存缓存。
   const __mbCache = new Map();

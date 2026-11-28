@@ -1226,6 +1226,21 @@ var MLIB_OA_TAIL = 350;
       if (!src.desc || q0.score < 0.72) {
         var better = await appleNotesByMeta(src.title, artist);
         if (seq !== detailSeq) return src;
+        // Apple 不可用/未命中：用 TheAudioDB 的编辑简介（免费 key 走服务端代理）
+        if (!better) {
+          try {
+            var tadb = await fetch('/api/meta/audiodb?artist=' + encodeURIComponent(artist) + '&album=' + encodeURIComponent(src.title || ''), { credentials: 'same-origin' })
+              .then(function (r) { return r.json(); }).catch(function () { return {}; });
+            if (seq !== detailSeq) return src;
+            if (tadb && tadb.ok && tadb.match && tadb.match.description) {
+              var td = cleanDesc(tadb.match.description);
+              if (td) {
+                better = td;
+                src.descSource = 'TheAudioDB（' + (tadb.match.descriptionLang === 'zh' ? '中文' : '英文') + '）';
+              }
+            }
+          } catch (e) {}
+        }
         if (better) {
           src.desc = better;
           src.descSource = 'Apple Music（编辑简介）';
