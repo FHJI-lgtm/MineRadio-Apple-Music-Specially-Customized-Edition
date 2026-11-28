@@ -1016,7 +1016,7 @@ var MLIB_OA_TAIL = 350;
       var pr = panelRect();
       endRect = { left: pr.left, top: pr.top, width: pr.heroW, height: pr.height };
       buildOverlay(card, startRect);
-      sampleDarkColor(coverSrc).then(function (color) { if (bgEl) bgEl.style.background = color; });
+      // 页面级背景固定为中性深色：不再按封面取色铺满整屏（详情页主题只作用于面板本身）
       if (freezeAt != null) { applyP(freezeAt); return; }
       var t0 = performance.now();
       (function step(now) {

@@ -20146,7 +20146,7 @@ body.mlib-opening #am-playlist-detail-modal {
 }
 
 .mlib-oa { position: fixed; inset: 0; z-index: 9000; pointer-events: none; contain: layout style }
-.mlib-oa-bg { position: absolute; inset: 0; opacity: 0; will-change: opacity }
+.mlib-oa-bg { position: absolute; inset: 0; opacity: 0; will-change: opacity; background: rgba(8, 12, 14, .78) }
 .mlib-oa-stage { position: absolute; inset: 0; perspective: 1200px; perspective-origin: 50% 50% }
 
 /* 主封面：一个真正能立起来的 3D 盒（正面 + 左右书脊 + 背板） */
