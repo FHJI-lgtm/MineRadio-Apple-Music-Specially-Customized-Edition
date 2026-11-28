@@ -20599,6 +20599,17 @@ body.mlib-artist-card-open { overflow: hidden }
   scrollbar-width: none
 }
 .mlib-artist-detail.is-card::-webkit-scrollbar { display: none }
+/* 吸顶毛玻璃条：滚动越多越明显，底部渐隐不截断内容 */
+.mlib-artist-detail.is-card .mlib-artist-glass-top {
+  position: sticky; top: 0; z-index: 4; display: block;
+  height: 56px; margin-bottom: -56px; pointer-events: none;
+  background: rgba(11,13,15, calc(var(--p) * .72));
+  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+  backdrop-filter: blur(18px) saturate(1.1);
+  -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 62%, transparent 100%)
+}
+
 .mlib-artist-detail.is-card .mlib-artist-back {
   position: sticky; top: 0; z-index: 5; margin: 14px 0 0 16px;
   border-radius: 999px; padding: 8px 14px;
@@ -20652,9 +20663,11 @@ body.mlib-artist-card-open { overflow: hidden }
 }
 .mlib-artist-detail.is-card .mlib-artist-hero-genres,
 .mlib-artist-detail.is-card .mlib-artist-hero-facts { color: rgba(255,255,255,.72) }
+/* 简介不再用黑色底块：文字直接叠在渐变上，仅加轻微阴影保证可读 */
 .mlib-artist-detail.is-card .mlib-artist-hero-bio {
-  max-width: 720px; color: rgba(255,255,255,.7);
-  background: linear-gradient(180deg, rgba(11,13,15,0) 0%, #0b0d0f 70%)
+  max-width: 760px; color: rgba(255,255,255,.80);
+  background: transparent !important;
+  text-shadow: 0 1px 12px rgba(0,0,0,.55)
 }
 .mlib-artist-detail.is-card .mlib-artist-sections {
   position: relative; z-index: 2;
