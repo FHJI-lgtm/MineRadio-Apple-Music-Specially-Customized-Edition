@@ -1202,6 +1202,35 @@
     if (sc) sc.scrollTop = artistDetailState.listScrollTop || 0;
   };
 
+  // 从艺人卡片里点专辑：先藏起艺人卡片，等专辑详情关闭再恢复，避免被卡片挡住
+  function hideArtistCardForAlbum() {
+    var mask = document.getElementById('mlib-artist-card-mask');
+    if (!mask) return;
+    mask.style.display = 'none';
+    var modal = document.getElementById('am-album-detail-modal');
+    var done = false;
+    function restore() {
+      if (done) return;
+      done = true;
+      if (obs) obs.disconnect();
+      mask.style.display = '';
+    }
+    var obs = null;
+    if (modal && typeof MutationObserver === 'function') {
+      obs = new MutationObserver(function () {
+        if (!modal.classList.contains('show')) restore();
+      });
+      try { obs.observe(modal, { attributes: true, attributeFilter: ['class', 'style'] }); } catch (e) { obs = null; }
+    }
+    // 兜底：20s 后仍未关闭也恢复，避免卡片永久消失
+    setTimeout(restore, 20000);
+  }
+  document.addEventListener('click', function (event) {
+    var t = event.target;
+    if (!t || !t.closest) return;
+    if (t.closest('#mlib-artist-detail .mlib-album-card')) hideArtistCardForAlbum();
+  }, true);
+
   // ---- 歌单视图 ----
   // 真实数据来自既有只读接口 /api/apple/user/playlists；不新建、不虚构歌单。
   var playlistsState = { loaded: false, loading: false, seq: 0, source: '' };
