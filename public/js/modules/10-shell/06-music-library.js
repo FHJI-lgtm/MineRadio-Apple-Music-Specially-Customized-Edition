@@ -1060,16 +1060,27 @@
 
   // 详情返回时通常还没有简介（首次要现取）。这里不改动已渲染的页面，
   // 只在后台把结果补上；拿不到就什么都不做。
+  var artistWikiCache = Object.create(null);
+  function prefetchArtistWiki(artistId, name) {
+    var id = String(artistId || '');
+    if (!id) return Promise.resolve(null);
+    if (artistWikiCache[id]) return Promise.resolve(artistWikiCache[id]);
+    return apiJson('/api/apple/library/artist/wiki?id=' + encodeURIComponent(id)
+      + '&name=' + encodeURIComponent(name || '')).then(function (data) {
+        var wiki = (data && data.wiki) || null;
+        if (wiki) artistWikiCache[id] = wiki;
+        return wiki;
+      }).catch(function () { return null; });
+  }
   function fetchArtistBioIfMissing(artistId, name, currentLang) {
     var seq = artistDetailState.seq;
-    // 已有简介且已经是中文 -> 不用再取；
-    // 已有英文简介时仍试一次（中文条目可能通过搜索映射拿到，实测 Abel Tesfaye -> 威肯）。
+    // 已有中文简介 -> 不再请求；否则复用打开时并行发起的同一个 promise
     if (currentLang === 'zh') return;
-    apiJson('/api/apple/library/artist/wiki?id=' + encodeURIComponent(artistId)
-      + '&name=' + encodeURIComponent(name || '')).then(function (data) {
+    var p = artistDetailState.wikiPromise || prefetchArtistWiki(artistId, name);
+    Promise.resolve(p).then(function (wiki) {
       if (seq !== artistDetailState.seq) return;
-      if (data && data.wiki) renderArtistBio(data.wiki);
-    }).catch(function () { /* 维基不可达：保持不显示，不影响详情页 */ });
+      if (wiki) renderArtistBio(wiki);
+    }).catch(function () {});
   }
 
   function loadArtistDetail(artistId) {
@@ -1232,6 +1243,8 @@
     artistDetailState.name = String(name || '');
     setArtistPane(true);
     if (artistStyle() === 'card') mountArtistCard();
+    // 与详情并行预取维基简介，减少二次等待
+    artistDetailState.wikiPromise = prefetchArtistWiki(id, name);
     loadArtistDetail(id);
   };
 
