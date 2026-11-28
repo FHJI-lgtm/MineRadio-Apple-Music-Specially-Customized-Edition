@@ -6544,6 +6544,47 @@ const server = http.createServer(async (req, res) => {
     return out;
   }
 
+  // ---- 可选翻译：MyMemory（免费、无 key），按句分块 + 24h 缓存 ----
+  const __trCache = new Map();
+  function __trSplit(text, size) {
+    const out = [];
+    let cur = '';
+    String(text || '').split(/(?<=[.!?。！？])\s*/).forEach((s) => {
+      if (!s) return;
+      if ((cur + s).length > size && cur) { out.push(cur); cur = ''; }
+      cur += s;
+    });
+    if (cur) out.push(cur);
+    return out.length ? out : [String(text || '')];
+  }
+  if (pn === '/api/meta/translate') {
+    try {
+      const text = String(url.searchParams.get('text') || '').slice(0, 4000);
+      const to = String(url.searchParams.get('to') || 'zh-CN');
+      if (!text.trim()) { sendJSON(res, { ok: false, error: 'EMPTY' }); return; }
+      const cacheKey = to + '|' + text;
+      const hit = __trCache.get(cacheKey);
+      if (hit && Date.now() - hit.at < 24 * 3600 * 1000) { sendJSON(res, hit.data); return; }
+      const parts = __trSplit(text, 420);
+      const out = [];
+      for (const p of parts) {
+        try {
+          const r = await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(p) + '&langpair=en|' + encodeURIComponent(to));
+          const j = await r.json();
+          out.push(String((j.responseData && j.responseData.translatedText) || ''));
+        } catch (e) {
+          out.push('');
+        }
+        await new Promise((r) => setTimeout(r, 220));
+      }
+      const data = { ok: true, text: out.filter(Boolean).join('\n'), chunks: parts.length };
+      __trCache.set(cacheKey, { at: Date.now(), data });
+      sendJSON(res, data);
+    } catch (err) {
+      sendJSON(res, { ok: false, error: 'TRANSLATE_FAILED', message: err.message });
+    }
+    return;
+  }
   // ---- TheAudioDB 简介（免费 key 123；无 lookup 权限，只走 searchalbum）----
   const __tadbCache = new Map();
   function __normAlbum(s) {

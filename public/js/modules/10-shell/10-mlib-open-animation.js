@@ -1237,6 +1237,7 @@ var MLIB_OA_TAIL = 350;
               if (td) {
                 better = td;
                 src.descSource = 'TheAudioDB（' + (tadb.match.descriptionLang === 'zh' ? '中文' : '英文') + '）';
+                src.descLang = tadb.match.descriptionLang === 'zh' ? 'zh' : 'en';
               }
             }
           } catch (e) {}
@@ -1244,6 +1245,7 @@ var MLIB_OA_TAIL = 350;
         if (better) {
           src.desc = better;
           src.descSource = 'Apple Music（编辑简介）';
+          src.descLang = 'zh';
           src.descScore = 0.95;
         } else if (src.desc) {
           var san = sanitizeDescription(src.desc, src.provider);
