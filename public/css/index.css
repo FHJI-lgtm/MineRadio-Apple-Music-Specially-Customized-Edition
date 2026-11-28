@@ -20609,7 +20609,8 @@ body.mlib-artist-card-open { overflow: hidden }
 }
 .mlib-artist-detail.is-card .mlib-artist-hero-art {
   position: absolute; inset: 0; z-index: 0;
-  background-size: cover; background-position: center 30%; border-radius: 0;
+  width: 100% !important; height: 100% !important; border-radius: 0 !important;
+  background-size: cover; background-position: center 30%;
   opacity: calc(1 - min(1, var(--p) / 0.35))
 }
 .mlib-artist-detail.is-card .mlib-artist-hero-art::before {
