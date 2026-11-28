@@ -6371,6 +6371,58 @@ const server = http.createServer(async (req, res) => {
 
   // 艺人简介（Wikipedia）：独立端点，供详情页稍后补齐或重试。
   // 不编造：拿不到就返回 ok:true, wiki:null（前端不显示该区块）。
+  // ---- Apple 官方艺人简介（catalog artist + extend=editorialNotes）----
+  const __artistBioCache = new Map();
+  function __stripHtml(s) {
+    return String(s || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim();
+  }
+  if (pn === '/api/apple/artist/bio') {
+    try {
+      const name = String(url.searchParams.get('name') || '').trim();
+      if (!name) { sendJSON(res, { ok: false, error: 'MISSING_NAME', bio: null }); return; }
+      const cached = __artistBioCache.get(name);
+      if (cached && Date.now() - cached.at < 24 * 3600 * 1000) { sendJSON(res, cached.data); return; }
+      let artistId = '';
+      let artistUrl = '';
+      const norm = (v) => String(v || '').toLowerCase().replace(/[^0-9a-z\u4e00-\u9fa5]+/g, '');
+      const sfSearch = 'us';
+      try {
+        const sp = await appleWebApi.getCatalog(sfSearch, '/search', { term: name, types: 'artists', limit: 8 });
+        const items = (((sp && sp.json && sp.json.results) || {}).artists || {}).data || [];
+        const want = norm(name);
+        let best = null;
+        items.forEach((it) => {
+          const at = it.attributes || {};
+          const n = norm(at.name);
+          const score = n === want ? 2 : (n.indexOf(want) >= 0 || want.indexOf(n) >= 0 ? 1 : 0);
+          if (score > 0 && (!best || score > best.score)) best = { score, id: it.id, at };
+        });
+        if (best) { artistId = best.id; artistUrl = String(best.at.url || ''); }
+      } catch (_) {}
+      let bioText = '';
+      let bioSf = '';
+      if (artistId) {
+        for (const sf of ['cn', 'hk', 'tw', 'us']) {
+          let page = null;
+          try { page = await appleWebApi.getCatalog(sf, '/artists/' + encodeURIComponent(artistId), { extend: 'editorialNotes' }); } catch (_) { continue; }
+          const entry = ((page && page.json && page.json.data) || [])[0] || null;
+          if (!entry) continue;
+          const attrs = entry.attributes || {};
+          const notes = attrs.editorialNotes || {};
+          const text = __stripHtml(notes.standard || notes.short || attrs.description || '');
+          if (!text) continue;
+          if (!bioText || text.length > bioText.length) { bioText = text; bioSf = sf; }
+          if (/[\u4e00-\u9fa5]/.test(text.slice(0, 60))) break;
+        }
+      }
+      const data = { ok: true, bio: bioText ? { text: bioText, storefront: bioSf, artistId: artistId, url: artistUrl } : null };
+      __artistBioCache.set(name, { at: Date.now(), data });
+      sendJSON(res, data);
+    } catch (err) {
+      sendJSON(res, { ok: false, error: 'ARTIST_BIO_FAILED', message: err.message, bio: null });
+    }
+    return;
+  }
   if (pn === '/api/apple/library/artist/wiki') {
     try {
       const artistId = String(url.searchParams.get('id') || '').trim();

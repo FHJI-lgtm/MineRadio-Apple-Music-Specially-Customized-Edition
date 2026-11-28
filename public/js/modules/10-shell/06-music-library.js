@@ -1061,6 +1061,37 @@
   // 详情返回时通常还没有简介（首次要现取）。这里不改动已渲染的页面，
   // 只在后台把结果补上；拿不到就什么都不做。
   var artistWikiCache = Object.create(null);
+  var artistBioCache = Object.create(null);
+  // Apple 官方艺人简介（按名字搜索 catalog artist + editorialNotes），会话内缓存
+  function prefetchAppleArtistBio(name) {
+    var key = String(name || '').trim();
+    if (!key) return Promise.resolve(null);
+    if (artistBioCache[key] !== undefined) return Promise.resolve(artistBioCache[key]);
+    return apiJson('/api/apple/artist/bio?name=' + encodeURIComponent(key)).then(function (data) {
+      var bio = (data && data.bio) || null;
+      artistBioCache[key] = bio;
+      return bio;
+    }).catch(function () { artistBioCache[key] = null; return null; });
+  }
+  // 艺人简介兜底链：源内已有 -> 不请求；否则 Apple 官方简介 -> 维基
+  function fillArtistBioFallback(artistId, name) {
+    var seq = artistDetailState.seq;
+    var box = document.getElementById('mlib-artist-hero-bio');
+    var txt = document.getElementById('mlib-artist-bio-text');
+    var empty = !box || box.hidden || !txt || !String(txt.textContent || '').trim();
+    if (!empty) return;
+    prefetchAppleArtistBio(name).then(function (bio) {
+      if (seq !== artistDetailState.seq) return;
+      if (bio && bio.text) {
+        renderArtistBio({ extract: bio.text, source: 'Apple Music', url: bio.url || '' });
+        return;
+      }
+      return prefetchArtistWiki(artistId, name).then(function (wiki) {
+        if (seq !== artistDetailState.seq) return;
+        if (wiki) renderArtistBio(wiki);
+      });
+    }).catch(function () {});
+  }
   function prefetchArtistWiki(artistId, name) {
     var id = String(artistId || '');
     if (!id) return Promise.resolve(null);
@@ -1103,21 +1134,8 @@
       renderArtistDetail(data);
       // 非 Apple 源：简介随详情端点一并返回（服务端一次 artist_detail 同时取头像与简介），
       // 直接渲染即可；只有 Apple 源才需要后台单独补维基简介。
-      if (epD && epD.usesWikiApi) {
-        fetchArtistBioIfMissing(artistId, data.name || artistDetailState.name, data.wikiLang || (data.wiki && data.wiki.lang));
-      } else {
-        // 非 Apple 源：优先用该源自己返回的简介；若为空，再用 Apple 维基简介补齐（仅艺人）
-        var bioBox = document.getElementById('mlib-artist-hero-bio');
-        var bioTextEl = document.getElementById('mlib-artist-bio-text');
-        var bioEmpty = !bioBox || bioBox.hidden || !bioTextEl || !String(bioTextEl.textContent || '').trim();
-        if (bioEmpty) {
-          var wikiFallback = prefetchArtistWiki(artistId, data.name || artistDetailState.name);
-          Promise.resolve(wikiFallback).then(function (wiki) {
-            if (seq !== artistDetailState.seq) return;
-            if (wiki) renderArtistBio(wiki);
-          }).catch(function () {});
-        }
-      }
+      // 艺人简介：源内已有就保留；为空时 Apple 官方简介优先，其次维基
+      fillArtistBioFallback(artistId, data.name || artistDetailState.name);
       // 渲染完成后**再次**置顶：打开详情时先把列表隐藏，滚动容器高度会瞬间塌缩，
       // scrollTop 被浏览器钳到 0；内容渲染回来后浏览器会恢复旧值，
       // 于是详情页在中途位置打开、看起来叠在导航上。这里补一次置顶。
