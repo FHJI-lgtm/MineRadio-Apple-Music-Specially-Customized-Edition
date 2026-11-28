@@ -960,7 +960,19 @@ var MLIB_OA_TAIL = 350;
   // 归一化只用于展示；必须保留原始字段（id / provider / albumId / durationMs…），
   // 否则 playSongsInApp → toPlayableSong 会因缺 id 把整列过滤掉（非 Apple 源静默不播）。
   var __mlibAppleIndex = null;
+  var __mlibAppleIndexEmpty = false;
+  var __mlibAppleLoggedIn = null;
+  // Apple 侧需要 media user token；未登录的国内源用户不应触发任何 Apple 请求
+  function appleAccountReady() {
+    if (__mlibAppleLoggedIn !== null) return __mlibAppleLoggedIn;
+    __mlibAppleLoggedIn = fetch('/api/apple/account/status', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { return !!(j && j.loggedIn === true); })
+      .catch(function () { return false; });
+    return __mlibAppleLoggedIn;
+  }
   function appleLibraryIndex() {
+    if (__mlibAppleIndexEmpty) return Promise.resolve({ albums: [] });
     if (!__mlibAppleIndex) {
       __mlibAppleIndex = fetch('/api/apple/library/index', { credentials: 'same-origin' })
         .then(function (r) { return r.json(); })
@@ -1010,8 +1022,10 @@ var MLIB_OA_TAIL = 350;
   // 用专辑名 + 艺人在 Apple 资料库里找同名专辑，再取编辑简介（质量最高）
   async function appleNotesByMeta(title, artist) {
     try {
+      if (!(await appleAccountReady())) return '';   // 没登录 Apple：直接放弃，不产生任何请求
       var idx = await appleLibraryIndex();
       var list = (idx && idx.albums) || [];
+      if (!list.length) { __mlibAppleIndexEmpty = true; return ''; }
       var nt = normAlbumName(title);
       if (!nt) return '';
       var na = String(artist || '').toLowerCase().trim();
